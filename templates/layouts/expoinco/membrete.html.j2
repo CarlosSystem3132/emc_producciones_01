@@ -1,0 +1,26 @@
+{# Membrete corporativo: base de constancia, propuesta y contrato. 'cuerpo_html' llega ya renderizado y saneado. #}
+{% extends 'layout.html.j2' %}
+{% block cuerpo %}
+<div class="letter">
+  <div class="l-top">
+    {% if documento.codigo %}<p>N.º {{ documento.codigo }}</p>{% endif %}
+    <p class="l-place">{{ remitente.ciudad }}, {{ documento.fecha_emision_larga }}</p>
+  </div>
+  <div class="l-to">
+    <p>Señores:</p>
+    <p class="l-co">{{ empresa.razon_social }}</p>
+    {% if contacto.nombre %}<p>Atención: {{ contacto.nombre }}{% if contacto.cargo %}, {{ contacto.cargo }}{% endif %}</p>{% endif %}
+    <p>Presente.-</p>
+  </div>
+  <p class="l-subj"><b>Ref.:</b> {{ asunto }}</p>
+  <div class="l-body">{{ cuerpo_html|safe }}</div>
+  <div class="l-sign">
+    <div class="l-line"></div>
+    <p class="l-sname">{{ ejecutivo.nombre or remitente.razon_social }}</p>
+    <p class="l-srole">{{ remitente.area }}{% if ejecutivo.nombre %} · {{ remitente.razon_social }}{% endif %}</p>
+  </div>
+</div>
+{% endblock %}
+{% block pie_izq %}
+<div class="signer"><b>{{ marca.firma_pie|default('EXPOINCO Internacional') }}</b><span>{{ evento.fecha_larga|capitalizar }}</span></div>
+{% endblock %}

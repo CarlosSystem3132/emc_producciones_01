@@ -1,0 +1,60 @@
+{# Layout base EXPOINCO — diseño del HTML original (ondas suaves, v5). Hereda: membrete.html.j2, invitacion.html.j2 #}
+{% from '_icons.html.j2' import icon %}
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>{{ titulo|default('EXPOINCO - Documento comercial') }}</title>
+<style>@page{size:{{ 'A4' if pagina == 'A4' else 'letter' }};margin:0}</style>
+<link rel="stylesheet" href="document.css">
+</head>
+<body>
+<article class="sheet v5{{ ' a4' if pagina == 'A4' }}">
+<header class="hd">
+  {% set waves %}
+  <svg class="wv" viewBox="0 0 1440 150" preserveAspectRatio="none">
+    <path fill="#F5B301" fill-opacity=".30" d="M0,0 H1440 V126 C1170,150 900,100 620,124 C380,144 170,148 0,136 Z"/>
+    <path fill="#F5B301" fill-opacity=".55" d="M0,0 H1440 V106 C1160,142 880,78 600,106 C360,130 160,136 0,116 Z"/>
+    <path fill="#3A3A3A" d="M0,0 H1440 V88 C1180,126 900,62 620,90 C380,114 170,120 0,100 Z"/>
+  </svg>
+  {% endset %}
+  {{ waves }}
+  <div class="hd-in">
+    <div class="brand">
+      <img class="logo" src="logo.jpg" alt="Logotipo EXPOINCO">
+      <div class="brand-t">
+        <span class="brand-name">{{ marca.nombre|default('Expo Inmobiliaria y Construcción Internacional') }}</span>
+        <span class="brand-sub">{{ marca.subtitulo|default('Organiza EMC Producciones, LLC en Florida') }}</span>
+      </div>
+    </div>
+    <div class="hd-r">
+      <span class="when">{{ evento.fecha_larga|capitalizar }}</span>
+      <span class="where">{{ evento.lugar }}</span>
+    </div>
+  </div>
+</header>
+<main class="bd">
+{% block cuerpo %}{% endblock %}
+</main>
+<footer class="ft">
+  {{ waves }}
+  <div class="ft-in">
+    {% block pie_izq %}{% endblock %}
+    <table class="contacts">
+      <tr>
+        <td><a href="{{ remitente.whatsapp_url }}">{{ icon('chat', '#F7C95A') }}<span>{{ remitente.whatsapp }}</span></a></td>
+        <td><a href="mailto:{{ remitente.correo }}">{{ icon('mail', '#F7C95A') }}<span>{{ remitente.correo }}</span></a></td>
+      </tr>
+      <tr>
+        <td><a href="tel:{{ remitente.telefono_fijo_tel }}">{{ icon('phone', '#F7C95A') }}<span>{{ remitente.telefono_fijo }}</span></a></td>
+        <td><a href="{{ sitio.url }}">{{ icon('globe', '#F7C95A') }}<span>{{ sitio.url|replace('https://','')|replace('http://','') }}</span></a></td>
+      </tr>
+      <tr>
+        <td colspan="2"><a href="{{ remitente.mapa_url }}">{{ icon('pin', '#F7C95A') }}<span>{{ remitente.direccion }}</span></a></td>
+      </tr>
+    </table>
+  </div>
+</footer>
+</article>
+</body>
+</html>

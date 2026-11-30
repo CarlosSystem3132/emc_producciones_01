@@ -11,7 +11,6 @@
 | Archivo | Contenido | Quién lo usa |
 |---|---|---|
 | `README.md` | Índice y orden de lectura | Todos |
-| `00-analisis-de-viabilidad.md` | Veredicto, problemas, soluciones y mejoras propuestas | Dueño del proyecto |
 | `01-documento-maestro.md` | Problema, objetivos, alcance, solución, plan, riesgos, pendientes | Todos |
 | `02-arquitectura-y-modelo-de-datos.md` | Arquitectura, modelo de datos, API, seguridad, despliegue, datos iniciales | Desarrollador / IA |
 | `03-especificacion-de-paneles.md` | Cada pantalla, campo y botón de los paneles y del sitio público | Desarrollador / IA / validador |
@@ -21,15 +20,14 @@
 | `07-entornos-de-prueba-gratuitos.md` | Alternativas gratuitas para probar el backend | Desarrollador |
 | `08-diseno-de-plantillas.md` | Diseño visual EXPOINCO de las plantillas PDF, contexto de datos y reglas de render | Desarrollador / IA |
 | `design/` y `templates/` | HTML de diseño original, prueba de render con muestras, y layouts listos (`templates/layouts/expoinco/`) | Desarrollador / IA |
-| `skills/` | `AGENTS.md` y skills para delegar el desarrollo a una IA | Desarrollador / IA |
 
-**Regla de lectura para una IA que desarrolle:** leer primero `skills/AGENTS.md` y `skills/emc-delegation-playbook/SKILL.md`. Nunca inventar un dato de negocio: si falta, está listado en la sección 15 o se pregunta.
+**Regla de lectura para una IA que desarrolle:** leer primero `README.md`, `AGENTS.md` y `docs/`. Nunca inventar un dato de negocio: si falta, está listado en la sección 15 o se pregunta.
 
 ---
 
 ## 1. Contexto
 
-EMC Producciones organiza la **Expo Inmobiliaria y Construcción EMC El Alto 2027** (**20 de abril de 2027** según EMC; el sitio publicado indica los días 21, 22 y 23 de abril, pendiente P20). Se venden stands interiores y espacios exteriores a urbanizaciones, desarrolladoras inmobiliarias, constructoras, bancos, proveedores, fabricantes y distribuidores de maquinaria pesada, importadoras y emprendedores, con interés en el eje troncal de Bolivia y en el mercado de Perú, Brasil y Argentina.
+EMC Producciones organiza la **Expo Inmobiliaria y Construcción EMC El Alto 2027** (**21, 22 y 23 de abril de 2027**). Se venden stands interiores y espacios exteriores a urbanizaciones, desarrolladoras inmobiliarias, constructoras, bancos, proveedores, fabricantes y distribuidores de maquinaria pesada, importadoras y emprendedores, con interés en el eje troncal de Bolivia y en el mercado de Perú, Brasil y Argentina.
 
 **Situación actual**
 
@@ -112,7 +110,7 @@ Todo el proceso comercial es manual y depende de personas:
 | Paquetes | Oro, Platino y Diamante; cada uno con precio y beneficios propios. **El precio del paquete no se suma al del stand**: el paquete incluye el stand elegido más los beneficios del paquete y reemplaza el precio del stand. Un stand puede venderse sin paquete (beneficios estándar). Válidos para interiores y exteriores |
 | Diseño de documentos | Todas las plantillas PDF usan el diseño del HTML EXPOINCO entregado por el dueño (`08`; referencia `design/EXPOINCO_PLANTILLA.html`) |
 | Datos legales | La empresa cuenta con todos sus registros legales; el NIT y demás datos legales los registra y modifica el administrador en Configuración |
-| Punto de partida | Evento el 20 de abril de 2027 (según EMC; conciliar con el sitio, P20); base inicial de 5 empresas; 4 ejecutivos activos; los stands ya vendidos los registra el administrador desde el panel (venta directa) |
+| Punto de partida | Evento el 21, 22 y 23 de abril de 2027; base inicial de 5 empresas; 4 ejecutivos activos; los stands ya vendidos los registra el administrador desde el panel (venta directa) |
 | Exteriores | Se venden también (maquinaria pesada) y admiten paquetes |
 | Estados del stand | Disponible, Bloqueado temporal, Reservado, Vendido |
 | Bloqueo | Se activa al confirmar el formulario; dura 30 minutos (configurable); al pasar a Reservado el conteo se detiene |
@@ -227,47 +225,26 @@ Hostinger se mantiene para el sitio estático y, si lo soporta, los paneles est�
 
 ## 10. Plan de desarrollo por fases
 
-Semana 1 = 30 de noviembre de 2026. **Todo el alcance debe quedar funcional**; las fases definen el orden de entrega. La salida a producción se adelanta a la semana 7 porque cada semana sin flujo público es inventario sin vender.
+**Todo el alcance debe quedar funcional**; las fases definen el orden de entrega.
 
-| Fase | Semanas | Entregables | Criterio de salida |
-|---|---|---|---|
-| 0. Fundamentos | S1 (30 nov–6 dic) | Pendientes cerrados, Excel y plantillas recibidos, revisión del código Astro y del plano, monorepo, Compose, CI, `AGENTS.md` y skills, esquema inicial, autenticación y roles | Login por rol; migraciones en CI; decisiones aprobadas |
-| 1. Núcleo comercial | S2–S4 (7–27 dic) | Usuarios y ejecutivos, ajustes, zonas, stands y paquetes, regla de precio stand/paquete, máquina de estados con bloqueo atómico y barrido, venta directa del administrador, empresas y contactos, importación Excel con duplicados, asignación equitativa, auditoría | 100 intentos simultáneos sobre un stand dan 1 éxito; pruebas de permisos entre ejecutivos pasan; 5 empresas importadas |
-| 2. Flujo público y panel del ejecutivo | S5–S7 (28 dic–17 ene) | Plano conectado, formulario y bloqueo, constancia PDF, flujo WhatsApp, avisos, panel del ejecutivo, panel administrador básico, chat con preguntas frecuentes | **Salida a producción** y un cliente de prueba completa el flujo |
-| 3. Documentos y difusión | S8–S10 (18 ene–7 feb) | Plantillas con el layout EXPOINCO (`08`), Contenido con aprobación, propuestas y contratos borrador, envío por correo y enlaces `wa.me`, campañas por lotes, lista de exclusión, nutrición, comunicados | Invitación a las 5 empresas de la base sin incidentes; contrato borrador aprobado |
-| 4. Agentes de IA | S11–S13 (8–28 feb) | Router, Atención con LLM, Asistente de Prospección (extracción), panel de agentes, registro de ejecuciones | Conjunto de evaluación revisado por el administrador; degradación sin LLM verificada |
-| 5. Reportes y endurecimiento | S14–S15 (1–14 mar) | Dashboards, reportes con exportación CSV, resumen semanal, alertas, carga, seguridad, restauración de respaldo, paso a LLM de pago | Lista de seguridad cerrada; carga objetivo sostenida |
-| 6. Aceptación | S16–S17 (15–28 mar) | Pruebas con el administrador y los 4 ejecutivos, capacitación, correcciones, congelamiento | Aceptación firmada |
-| 7. Reserva | S18–S20 (29 mar–18 abr) | Sin entregables nuevos: correcciones, ensayo general y ventas en curso | Congelamiento hasta el evento (20 de abril) |
+| Fase | Entregables | Criterio de salida |
+|---|---|---|
+| 0. Fundamentos | Pendientes cerrados, Excel y plantillas recibidos, revisión del código Astro y del plano, monorepo, Compose, CI, `AGENTS.md`, esquema inicial, autenticación y roles | Login por rol; migraciones en CI; decisiones aprobadas |
+| 1. Núcleo comercial | Usuarios y ejecutivos, ajustes, zonas, stands y paquetes, regla de precio stand/paquete, máquina de estados con bloqueo atómico y barrido, venta directa del administrador, empresas y contactos, importación Excel con duplicados, asignación equitativa, auditoría | 100 intentos simultáneos sobre un stand dan 1 éxito; pruebas de permisos entre ejecutivos pasan; 5 empresas importadas |
+| 2. Flujo público y panel del ejecutivo | Plano conectado, formulario y bloqueo, constancia PDF, flujo WhatsApp, avisos, panel del ejecutivo, panel administrador básico, chat con preguntas frecuentes | **Salida a producción** y un cliente de prueba completa el flujo |
+| 3. Documentos y difusión | Plantillas con el layout EXPOINCO (`08`), Contenido con aprobación, propuestas y contratos borrador, envío por correo y enlaces `wa.me`, campañas por lotes, lista de exclusión, nutrición, comunicados | Invitación a las 5 empresas de la base sin incidentes; contrato borrador aprobado |
+| 4. Agentes de IA | Router, Atención con LLM, Asistente de Prospección (extracción), panel de agentes, registro de ejecuciones | Conjunto de evaluación revisado por el administrador; degradación sin LLM verificada |
+| 5. Reportes y endurecimiento | Dashboards, reportes con exportación CSV, resumen semanal, alertas, carga, seguridad, restauración de respaldo, paso a LLM de pago | Lista de seguridad cerrada; carga objetivo sostenida |
+| 6. Aceptación | Pruebas con el administrador y los 4 ejecutivos, capacitación, correcciones, congelamiento | Aceptación firmada |
+| 7. Reserva | Sin entregables nuevos: correcciones, ensayo general y ventas en curso | Congelamiento hasta el evento|
 
-**Estimación de esfuerzo:** 600–900 horas de trabajo equivalente (a afinar al terminar la Fase 0). El código se delega mayormente a una IA; el desarrollador define las tareas, revisa, valida con pruebas y aprueba cada entrega (ver `skills/emc-delegation-playbook`). Hay 20,1 semanas entre el 30 de noviembre y el 20 de abril; el plan consume 17 y deja 3 de reserva.
+---
 
 **Regla de recorte si hay atraso:** (1) reportes avanzados solo en pantalla, sin exportar. Los demás recortes previstos originalmente (Estrategia con LLM, «Sugerir con fuentes», lectura de rebotes, push web y Telegram) ya están aplicados desde la versión 1.1 (ver `06`). Si hace falta recortar más, decide el administrador con el registro `06`. **Nunca se recorta:** bloqueo atómico, auditoría, permisos entre ejecutivos, lista de exclusión, respaldos.
 
 ---
 
-## 11. Riesgos
-
-| Riesgo | Prob. | Impacto | Mitigación |
-|---|---|---|---|
-| Atraso por alcance y dependencia de una sola persona que revisa | Alta | Alto | Salida temprana, 3 semanas de reserva, regla de recorte, demostraciones semanales |
-| Cuotas gratuitas de LLM insuficientes o cambiantes | Alta | Medio | Router, preguntas frecuentes primero, degradación |
-| Bloqueo o spam en el correo de la empresa | Media | Alto | Buzón dedicado, rampa, texto plano, exclusión, freno automático |
-| Doble reserva | Baja | Alto | UPDATE atómico, pruebas de concurrencia, auditoría |
-| El LLM inventa datos o precios | Media | Alto | Herramientas deterministas, validación de salida |
-| Servidor gratuito dormido en pruebas | Alta | Bajo | Expiración por marca de tiempo; no usar con clientes reales |
-| Ejecutivos no registran actividad de WhatsApp | Alta | Medio | Registro de un clic, alertas, tablero de seguimiento |
-| Incumplir normas de datos al contactar en frío | Media | Medio | Lista de exclusión, origen y fecha, revisión legal |
-| Dependencia de una sola persona | Media | Alto | Documentación, skills, entorno reproducible |
-| Plantillas existentes difíciles de replicar | Media | Medio | Recibirlas en la Fase 0 |
-| Pérdida de datos | Baja | Alto | Respaldos cifrados y prueba de restauración |
-| Stands bloqueados en cadena por usuarios malintencionados | Media | Alto | Turnstile y límites por IP y por correo; mejora M-02 propuesta en `00` |
-| Fecha del evento sin conciliar (20 de abril según EMC; 21–23 en el sitio) | Media | Medio | Resolver P20 en la Fase 0 |
-| Paquetes publicados con 18 y 36 m² frente a stands de 9 m² | Alta | Alto | Resolver P21 antes de la Fase 1; hasta entonces 1 paquete = 1 stand |
-
----
-
-## 12. Cumplimiento y datos personales
+## 11. Cumplimiento y datos personales
 
 - Se contacta en frío solo a empresas con datos públicos de contacto empresarial; se guarda origen y fecha de cada dato.
 - Toda invitación incluye una vía de baja; «No contactar» bloquea a la empresa en todas las campañas de inmediato.
@@ -276,7 +253,7 @@ Semana 1 = 30 de noviembre de 2026. **Todo el alcance debe quedar funcional**; l
 
 ---
 
-## 13. Criterios de aceptación globales
+## 12. Criterios de aceptación globales
 
 1. Dos clientes que intentan tomar el mismo stand a la vez: uno lo obtiene y el otro recibe un aviso claro.
 2. Un stand bloqueado se libera solo a los 30 minutos y el cliente recibe un correo de nutrición.
@@ -294,7 +271,7 @@ Semana 1 = 30 de noviembre de 2026. **Todo el alcance debe quedar funcional**; l
 
 ---
 
-## 14. Glosario
+## 13. Glosario
 
 | Término | Significado |
 |---|---|
@@ -311,13 +288,13 @@ Semana 1 = 30 de noviembre de 2026. **Todo el alcance debe quedar funcional**; l
 
 ---
 
-## 15. Supuestos de trabajo y pendientes
+## 14. Supuestos de trabajo y pendientes
 
 Mientras no se confirme lo contrario, el desarrollo usa los valores indicados. Las decisiones ya resueltas (moneda, suma de paquete, plantillas, worker, canales de aviso) están en `06-registro-de-decisiones.md`.
 
 | ID | Pendiente | Supuesto de trabajo |
 |---|---|---|
-| P2 | ¿Se pueden unir stands contiguos (exteriores de maquinaria, paquetes de 18 y 36 m²)? Depende de P21 | No en la v1; el modelo no lo impide |
+| P2 | ¿Se pueden unir stands contiguos (exteriores de maquinaria, paquetes de 18 y 36 m²)? Depende de P21 | **Resuelto (30-nov-2026, 06 C13)**: sí; los paquetes unen stands contiguos (Platino 2, Diamante 4) |
 | P3 | Estado administrativo «Inhabilitado» | Se incluye como bandera `enabled` del stand, sin nuevo estado comercial |
 | P4 | Reply-To al ejecutivo o buzón común | Reply-To al ejecutivo |
 | P5 | NIT del cliente en formulario y contrato | Campo opcional en el formulario; obligatorio para generar contrato (el NIT de EMC lo edita el administrador en Configuración) |
@@ -329,14 +306,15 @@ Mientras no se confirme lo contrario, el desarrollo usa los valores indicados. L
 | P14 | Texto jurídico del contrato y textos legales (aviso de datos, baja) | Los aporta EMC; el sistema solo emite borradores |
 | P15 | Preparación para inglés | Textos con claves de traducción desde el inicio |
 | P16 | Presupuesto y fecha para VPS, correo y LLM de pago | Sin presupuesto por ahora; pruebas con opciones gratuitas (`07`) |
-| P17 | ¿El plano actual lee el estado desde la API sin reescribirse? | Pendiente: se compartió solo un acceso directo (.url) sin el código de `InteractivePlano.tsx`; se revisa en la Fase 0 cuando se entregue |
+| P17 | ¿El plano actual lee el estado desde la API sin reescribirse? | **Resuelto (30-nov-2026)**: revisado `src/components/InteractivePlano.tsx`; los datos están hardcodeados y la integración solo reemplaza el origen de datos (bitácora 09) |
 | P18 | Descuento máximo que un ejecutivo puede aplicar sin aprobación | Ajuste configurable; por defecto 0% (todo descuento requiere aprobación del administrador) |
 | P19 | Meta de ventas por ejecutivo para medir «nivel de progreso» | Campo opcional en el perfil, definido por el administrador |
-| P20 | Fecha del evento: EMC indica el 20 de abril de 2027; el sitio publicado indica los días 21, 22 y 23 de abril | Se planifica con el 20 de abril (la fecha más temprana); la fecha del sitio y de los documentos es un campo configurable |
-| P21 | Los paquetes publicados incluyen «Stand de 18 m²» (Platino) e «Isla central de 36 m²» (Diamante), pero todos los stands miden 9 m² | 1 paquete = 1 stand; los beneficios se cargan tal como están publicados, sin unir stands |
+| P20 | Fecha del evento | **Resuelto (30-nov-2026, 06 C12)**: 21, 22 y 23 de abril de 2027 (referencia del sitio) |
+| P21 | Los paquetes publicados incluyen «Stand de 18 m²» (Platino) e «Isla central de 36 m²» (Diamante), pero todos los stands miden 9 m² | **Resuelto (30-nov-2026, 06 C13)**: Oro = 1 stand de 9 m², Platino = 2 stands (18 m²), Diamante = 4 stands (36 m²) |
 | P22 | Cuenta de correo de envío (aún no creada) | El administrador la crea en el dominio; mientras tanto, pruebas con una cuenta Gmail gratuita |
-| P23 | Datos de los 52 stands (código, zona, tipo interior/exterior, referencia del plano); el sitio muestra p. ej. «Lateral Este · Sector Norte (Fila 1)» | Se extraen de `InteractivePlano.tsx` cuando se entregue y el administrador los valida |
+| P23 | Datos de los 52 stands (código, zona, tipo interior/exterior, referencia del plano); el sitio muestra p. ej. «Lateral Este · Sector Norte (Fila 1)» | **Resuelto (30-nov-2026)**: `docs/data/stands-52.json` (36 interiores + 16 exteriores); todos disponibles y limpios (06 C16); códigos y zonas editables en el panel |
 | P24 | El sitio indica «Facturado» en la inversión estimada y la facturación electrónica está fuera del alcance | La factura se emite fuera de la plataforma |
-| P25 | Cifras comerciales: el HTML EXPOINCO (Diamante $3.800, Platino $2.850, Oro $1.800; solo Diamante incluye stand), el sitio (Oro $2.500, Platino $4.500, Diamante $7.500; todos con stand) y la regla confirmada (el paquete incluye el stand) no coinciden; tampoco la lista de lo que incluye el stand (`08` §9) | Se usan los del sitio como datos iniciales (`02` anexo A); el administrador los corrige en el panel; no se publican documentos con cifras hasta confirmar |
+| P25 | Cifras comerciales: el HTML EXPOINCO (Diamante $3.800, Platino $2.850, Oro $1.800; solo Diamante incluye stand), el sitio (Oro $2.500, Platino $4.500, Diamante $7.500; todos con stand) y la regla confirmada (el paquete incluye el stand) no coinciden; tampoco la lista de lo que incluye el stand (`08` §9) | **Resuelto (30-nov-2026, 06 C14)**: los del sitio se cargan como datos iniciales **no definitivos**; el administrador edita precios, detalles de paquetes y beneficios del stand desde el panel |
 | P26 | Datos de contacto: el HTML usa WhatsApp +591 67344408, fijo +591 3 2101468, correo contacto@expoinmobiliariayconstruccion.com y oficina en Santa Cruz; el sitio usa otros números de WhatsApp y un correo Gmail | Todos salen de Configuración (editables); sin valores fijos en el código |
 | P27 | Hoja por defecto de los documentos (Carta o A4) | Carta (como el HTML original); configurable por documento |
+| P28 | Ventana laboral para M-01, M-02, alertas y campañas («horario laboral» sin definir en los documentos) | Lun–vie 09:00–18:00 `America/La_Paz`, configurable en `organization_settings` (`business.hours`); confirmar con EMC |

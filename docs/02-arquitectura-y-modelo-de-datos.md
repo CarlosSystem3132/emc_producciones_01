@@ -1,4 +1,5 @@
 # Arquitectura y Modelo de Datos
+
 ## Plataforma Comercial EMC Expo El Alto 2027
 
 Versión 1.1 · 29 de noviembre de 2026 · Complementa a `01-documento-maestro.md`
@@ -18,13 +19,13 @@ Versión 1.1 · 29 de noviembre de 2026 · Complementa a `01-documento-maestro.m
                            │   (envíos, barrido de bloqueos, alertas, IA programada)
 ```
 
-| Componente | Responsabilidad |
-|---|---|
-| Sitio público | Plano, formulario, chat flotante, botón de WhatsApp; solo endpoints `/v1/public` |
-| Paneles | App Astro con islas interactivas en un subdominio (`panel.dominio`) |
-| API FastAPI | Reglas de negocio, autenticación, permisos, estados, agentes |
-| Worker | Mismo código que la API en otro proceso; ejecuta jobs y tareas periódicas |
-| PostgreSQL | Fuente de verdad, cola de jobs y auditoría |
+| Componente                 | Responsabilidad                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Sitio público              | Plano, formulario, chat flotante, botón de WhatsApp; solo endpoints `/v1/public`                              |
+| Paneles                    | App Astro con islas interactivas en un subdominio (`panel.dominio`)                                           |
+| API FastAPI                | Reglas de negocio, autenticación, permisos, estados, agentes                                                  |
+| Worker                     | Mismo código que la API en otro proceso; ejecuta jobs y tareas periódicas                                     |
+| PostgreSQL                 | Fuente de verdad, cola de jobs y auditoría                                                                    |
 | Almacenamiento de archivos | Comprobantes y contratos subidos; los PDF generados se regeneran desde `data_snapshot` y versión de plantilla |
 
 **Dominios:** `dominio` (sitio), `panel.dominio` y `api.dominio` comparten dominio raíz para la cookie httpOnly del refresh token. CORS estricto. En pruebas sin dominio propio para la API, el panel y la API se sirven bajo el mismo origen (proxy), porque una cookie de otro sitio sería bloqueada; ver `07`.
@@ -36,10 +37,10 @@ Versión 1.1 · 29 de noviembre de 2026 · Complementa a `01-documento-maestro.m
 ```
 emc-expo/
   AGENTS.md
-  docs/                  (este paquete)
-  apps/
-    api/                 (FastAPI, worker, migraciones)
+  docs/
+  backend/
       app/
+        api/                 (FastAPI, worker, migraciones)
         main.py
         core/            (config, seguridad, db, logging)
         modules/
@@ -51,10 +52,15 @@ emc-expo/
         jobs/            (tareas del worker)
       migrations/        (Alembic)
       tests/
-    web/                 (sitio público Astro existente)
-    panel/               (paneles Astro)
-  infra/                 (compose, caddy, respaldos)
-  .agents/skills/
+  frontend/              # Web pública y paneles (Astro)
+        public/
+        src/
+          components/
+          layouts/
+          pages/
+          styles/
+    astro.config.mjs
+    package.json
 ```
 
 Cada módulo sigue la capa `router → service → repository` con esquemas Pydantic propios.
@@ -158,8 +164,10 @@ stands
 
 packages
   id uuid PK, name text, price numeric(12,2), currency text, benefits jsonb,
-  applies_to text CHECK (interior|exterior|ambos), active bool, sort_order int
-  -- price: precio total del paquete; incluye un stand (P21) y NO se suma al precio del stand (ver 4.8)
+  applies_to text CHECK (interior|exterior|ambos), active bool, sort_order int,
+  stands_count int DEFAULT 1
+  -- price: precio total del paquete; incluye los stands que ocupa (stands_count) y NO se suma a su precio (ver 4.8)
+  -- stands_count: cantidad de stands que ocupa el paquete (Oro 1, Platino 2, Diamante 4; 06 C13); editable por el administrador (06 C14)
 
 stand_events   (sin updated_at)
   id uuid PK, stand_id FK, from_status text, to_status text,
@@ -336,27 +344,27 @@ total_linea     = precio_aplicado − descuento
 total_lead      = suma de total_linea de todas las líneas
 ```
 
-- El precio del paquete **no se suma** al del stand: el paquete incluye el stand elegido y reemplaza su precio.
-- Un paquete solo puede elegirse si su `applies_to` admite el tipo del stand.
+- El precio del paquete **no se suma** al de los stands: el paquete incluye los stands elegidos (uno o más según `stands_count`) y reemplaza sus precios.
+- Un paquete solo puede elegirse si su `applies_to` admite el tipo de todos los stands que ocupa.
 - Sin paquete, el stand incluye los beneficios de `stand.basic_benefits`; con paquete, los del paquete.
 - El descuento se aplica sobre el precio aplicado; la moneda es la de `pricing.currency` ($us por defecto, editable por el administrador).
 - Cambiar precios o paquetes no altera lo ya ofrecido: `price_snapshot` guarda `stand_price`, `package_price`, `applied_price` y `currency`.
-- P21: hasta que se resuelva, 1 paquete = 1 stand; no se implementan paquetes que ocupen varios stands.
+- P21 resuelto (06 C13): un paquete ocupa N stands contiguos (Oro 1, Platino 2, Diamante 4). El precio del paquete es el precio total de esos stands con sus beneficios; no se suma al precio de los stands que ocupa. La solicitud con paquete bloquea todos sus stands en orden ascendente de `id` (AF-01 ya soporta 1..N stands).
 
 ---
 
 ## 5. Máquina de estados del stand
 
-| De | A | Quién | Efecto |
-|---|---|---|---|
-| Disponible | Bloqueado temporal | Sistema (formulario web) | `hold_expires_at = now + 30 min` |
-| Bloqueado temporal | Disponible | Sistema (expiración) o ejecutivo | Libera; si expiró, nutrición N1 |
-| Bloqueado temporal | Reservado | Ejecutivo asignado | `hold_expires_at = NULL` |
-| Disponible | Reservado | Ejecutivo | Reserva directa |
-| Reservado | Vendido | Ejecutivo o administrador | Exige monto y comprobante o contrato (el paquete, si lo hay) |
-| Disponible | Vendido | Solo administrador (venta directa) | Para stands ya vendidos fuera del flujo web; crea o reutiliza la empresa, crea el lead en etapa Vendido con el ejecutivo elegido y la reserva en estado `vendido`; exige monto; auditado |
-| Reservado | Disponible | Ejecutivo o administrador | Lead a Descartado o a etapa anterior |
-| Vendido | Disponible | Solo administrador, con motivo | Cancelación auditada |
+| De                 | A                  | Quién                              | Efecto                                                                                                                                                                                   |
+| ------------------ | ------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Disponible         | Bloqueado temporal | Sistema (formulario web)           | `hold_expires_at = now + 30 min`                                                                                                                                                         |
+| Bloqueado temporal | Disponible         | Sistema (expiración) o ejecutivo   | Libera; si expiró, nutrición N1                                                                                                                                                          |
+| Bloqueado temporal | Reservado          | Ejecutivo asignado                 | `hold_expires_at = NULL`                                                                                                                                                                 |
+| Disponible         | Reservado          | Ejecutivo                          | Reserva directa                                                                                                                                                                          |
+| Reservado          | Vendido            | Ejecutivo o administrador          | Exige monto y comprobante o contrato (el paquete, si lo hay)                                                                                                                             |
+| Disponible         | Vendido            | Solo administrador (venta directa) | Para stands ya vendidos fuera del flujo web; crea o reutiliza la empresa, crea el lead en etapa Vendido con el ejecutivo elegido y la reserva en estado `vendido`; exige monto; auditado |
+| Reservado          | Disponible         | Ejecutivo o administrador          | Lead a Descartado o a etapa anterior                                                                                                                                                     |
+| Vendido            | Disponible         | Solo administrador, con motivo     | Cancelación auditada                                                                                                                                                                     |
 
 Cualquier otra transición lanza un error de dominio.
 
@@ -383,20 +391,20 @@ Señales: correo exacto; mismo teléfono o WhatsApp normalizado; razón social n
 
 ## 8. Permisos
 
-| Recurso | Administrador | Ejecutivo | Presidencia | Público |
-|---|---|---|---|---|
-| Empresas, contactos, leads | Todo | Solo propios | Lectura | — |
-| Reservas y ventas | Todo | Solo propias | Lectura | — |
-| Venta directa de stands | Solo administrador | — | — | — |
-| Cartera importada | Todas | Solo la suya | Lectura | — |
-| Plano y stands | Edita | Lee estado; sin clientes ajenos | Lee | Estado básico |
-| Layout (tema) | Edita el tema; el HTML y CSS están en el repositorio | — | — | — |
-| Plantillas (contenido) | Edita | Solo lectura; agrega texto adicional en sus documentos | — | — |
-| Agentes, prompts, ajustes | Todo | — | — | — |
-| Campañas | Todo | Invitaciones de su cartera | — | — |
-| Reportes | Todos | Solo los suyos | Todos (lectura) | — |
-| Comunicados | Publica | Lee | Lee | — |
-| Auditoría | Lee | — | — | — |
+| Recurso                    | Administrador                                        | Ejecutivo                                              | Presidencia     | Público       |
+| -------------------------- | ---------------------------------------------------- | ------------------------------------------------------ | --------------- | ------------- |
+| Empresas, contactos, leads | Todo                                                 | Solo propios                                           | Lectura         | —             |
+| Reservas y ventas          | Todo                                                 | Solo propias                                           | Lectura         | —             |
+| Venta directa de stands    | Solo administrador                                   | —                                                      | —               | —             |
+| Cartera importada          | Todas                                                | Solo la suya                                           | Lectura         | —             |
+| Plano y stands             | Edita                                                | Lee estado; sin clientes ajenos                        | Lee             | Estado básico |
+| Layout (tema)              | Edita el tema; el HTML y CSS están en el repositorio | —                                                      | —               | —             |
+| Plantillas (contenido)     | Edita                                                | Solo lectura; agrega texto adicional en sus documentos | —               | —             |
+| Agentes, prompts, ajustes  | Todo                                                 | —                                                      | —               | —             |
+| Campañas                   | Todo                                                 | Invitaciones de su cartera                             | —               | —             |
+| Reportes                   | Todos                                                | Solo los suyos                                         | Todos (lectura) | —             |
+| Comunicados                | Publica                                              | Lee                                                    | Lee             | —             |
+| Auditoría                  | Lee                                                  | —                                                      | —               | —             |
 
 **Propio** significa: una empresa es propia si `owner_executive_id` es el ejecutivo; un lead, una reserva y sus documentos son propios si `executive_id` es el ejecutivo. El filtro por propietario se aplica en una única capa de repositorio. Cada recurso nuevo exige pruebas negativas entre ejecutivos.
 
@@ -408,16 +416,16 @@ Prefijo `/v1`. Errores `application/problem+json` con `code` estable. Paginació
 
 ### 9.1 Público (`/v1/public`, Turnstile y límite de tasa)
 
-| Método | Ruta | Descripción |
-|---|---|---|
-| GET | `/stands` | Estado básico de cada stand con ETag |
-| GET | `/packages` | Paquetes activos |
-| GET | `/event` | Datos públicos del evento |
-| POST | `/requests` | Formulario: crea empresa, contacto, lead; asigna; bloquea; devuelve código, expiración, ejecutivo y enlaces |
-| GET | `/requests/{code}/constancia` | PDF por URL firmada |
-| POST | `/whatsapp-leads` | Formulario corto; devuelve enlace `wa.me` |
-| POST | `/chat` | Mensaje del chat; devuelve respuesta y acción de interfaz |
-| POST | `/chat/lead` | Datos confirmados por el cliente desde el chat |
+| Método | Ruta                          | Descripción                                                                                                 |
+| ------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| GET    | `/stands`                     | Estado básico de cada stand con ETag                                                                        |
+| GET    | `/packages`                   | Paquetes activos                                                                                            |
+| GET    | `/event`                      | Datos públicos del evento                                                                                   |
+| POST   | `/requests`                   | Formulario: crea empresa, contacto, lead; asigna; bloquea; devuelve código, expiración, ejecutivo y enlaces |
+| GET    | `/requests/{code}/constancia` | PDF por URL firmada                                                                                         |
+| POST   | `/whatsapp-leads`             | Formulario corto; devuelve enlace `wa.me`                                                                   |
+| POST   | `/chat`                       | Mensaje del chat; devuelve respuesta y acción de interfaz                                                   |
+| POST   | `/chat/lead`                  | Datos confirmados por el cliente desde el chat                                                              |
 
 ### 9.2 Autenticación (`/v1/auth`)
 
@@ -425,48 +433,48 @@ Prefijo `/v1`. Errores `application/problem+json` con `code` estable. Paginació
 
 ### 9.3 Administrador (`/v1/admin`)
 
-| Grupo | Rutas principales |
-|---|---|
-| Usuarios | `GET/POST /users`, `PATCH /users/{id}`, `POST /users/{id}/block`, `/unblock`, `/deactivate`, `/reset-password` |
-| Ejecutivos | `GET /executives` (con carga y métricas), `PATCH /executives/{id}/profile` |
-| Ajustes | `GET/PUT /settings/{key}`, `GET/POST /rubros`, `GET/PUT /event` |
-| Cuentas de envío | `GET/POST /sender-accounts`, `POST /sender-accounts/{id}/test` |
-| Inventario | `GET/POST /stands`, `PATCH /stands/{id}`, `POST /stands/{id}/transition`, `GET /stands/{id}/events`, CRUD `/packages`, `/zones` |
-| Empresas | `GET/POST /companies`, `PATCH /companies/{id}`, `POST /companies/{id}/do-not-contact`, `POST /companies/bulk-reassign` |
-| Importación | `POST /imports`, `GET /imports/{id}`, `POST /imports/{id}/confirm`, `GET /imports/template` |
-| Duplicados | `GET /duplicates`, `POST /duplicates/{id}/resolve` (`vincular`, `distinto`, `fusionar`) |
-| Oportunidades | `GET /leads`, `GET /leads/{id}`, `POST /leads/{id}/reassign` |
-| Reservas | `GET /reservations`, `POST /reservations/{id}/sell`, `/release`, `/cancel`, `POST /reservations/direct-sale` |
-| Plantillas | CRUD `/templates`, `/templates/{id}/versions`, `/templates/{id}/preview`, `GET/PUT /layouts/{id}/theme` |
-| Documentos | `GET /documents`, `POST /documents/{id}/approve`, `/reject`, `/send` |
-| Campañas | CRUD `/campaigns`, `POST /campaigns/{id}/preview`, `/test`, `/schedule`, `/pause`, `/resume`, `/cancel` |
-| Exclusión | `GET/POST/DELETE /suppression` |
-| Agentes | `GET/PUT /agents/{key}`, `GET /agents/{key}/versions`, `POST /agents/{key}/test`, `GET /agent-runs` |
-| Proveedores IA | `GET/PUT /llm/providers`, `POST /llm/providers/{id}/test`, `GET /llm/usage` |
-| Resumen semanal | `GET /weekly-summaries`, `POST /weekly-summaries/generate` |
-| Prospección | `POST /prospecting/extract`, `GET /prospecting/suggestions`, `POST /prospecting/suggestions/{id}/approve`, `/reject` |
-| Aprobaciones y alertas | `GET /approvals`, `GET /alerts` |
-| FAQ y chat | CRUD `/faq`, `GET /conversations`, `GET /conversations/{id}`, `POST /conversations/{id}/to-lead` |
-| Comunicados | CRUD `/announcements`, `GET /announcements/{id}/reads` |
-| Reportes | `GET /reports/{tipo}`, `GET /reports/{tipo}/export` |
-| Auditoría | `GET /audit` |
-| Dashboard | `GET /dashboard` |
+| Grupo                  | Rutas principales                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Usuarios               | `GET/POST /users`, `PATCH /users/{id}`, `POST /users/{id}/block`, `/unblock`, `/deactivate`, `/reset-password`                  |
+| Ejecutivos             | `GET /executives` (con carga y métricas), `PATCH /executives/{id}/profile`                                                      |
+| Ajustes                | `GET/PUT /settings/{key}`, `GET/POST /rubros`, `GET/PUT /event`                                                                 |
+| Cuentas de envío       | `GET/POST /sender-accounts`, `POST /sender-accounts/{id}/test`                                                                  |
+| Inventario             | `GET/POST /stands`, `PATCH /stands/{id}`, `POST /stands/{id}/transition`, `GET /stands/{id}/events`, CRUD `/packages`, `/zones` |
+| Empresas               | `GET/POST /companies`, `PATCH /companies/{id}`, `POST /companies/{id}/do-not-contact`, `POST /companies/bulk-reassign`          |
+| Importación            | `POST /imports`, `GET /imports/{id}`, `POST /imports/{id}/confirm`, `GET /imports/template`                                     |
+| Duplicados             | `GET /duplicates`, `POST /duplicates/{id}/resolve` (`vincular`, `distinto`, `fusionar`)                                         |
+| Oportunidades          | `GET /leads`, `GET /leads/{id}`, `POST /leads/{id}/reassign`                                                                    |
+| Reservas               | `GET /reservations`, `POST /reservations/{id}/sell`, `/release`, `/cancel`, `POST /reservations/direct-sale`                    |
+| Plantillas             | CRUD `/templates`, `/templates/{id}/versions`, `/templates/{id}/preview`, `GET/PUT /layouts/{id}/theme`                         |
+| Documentos             | `GET /documents`, `POST /documents/{id}/approve`, `/reject`, `/send`                                                            |
+| Campañas               | CRUD `/campaigns`, `POST /campaigns/{id}/preview`, `/test`, `/schedule`, `/pause`, `/resume`, `/cancel`                         |
+| Exclusión              | `GET/POST/DELETE /suppression`                                                                                                  |
+| Agentes                | `GET/PUT /agents/{key}`, `GET /agents/{key}/versions`, `POST /agents/{key}/test`, `GET /agent-runs`                             |
+| Proveedores IA         | `GET/PUT /llm/providers`, `POST /llm/providers/{id}/test`, `GET /llm/usage`                                                     |
+| Resumen semanal        | `GET /weekly-summaries`, `POST /weekly-summaries/generate`                                                                      |
+| Prospección            | `POST /prospecting/extract`, `GET /prospecting/suggestions`, `POST /prospecting/suggestions/{id}/approve`, `/reject`            |
+| Aprobaciones y alertas | `GET /approvals`, `GET /alerts`                                                                                                 |
+| FAQ y chat             | CRUD `/faq`, `GET /conversations`, `GET /conversations/{id}`, `POST /conversations/{id}/to-lead`                                |
+| Comunicados            | CRUD `/announcements`, `GET /announcements/{id}/reads`                                                                          |
+| Reportes               | `GET /reports/{tipo}`, `GET /reports/{tipo}/export`                                                                             |
+| Auditoría              | `GET /audit`                                                                                                                    |
+| Dashboard              | `GET /dashboard`                                                                                                                |
 
 ### 9.4 Ejecutivo (`/v1/exec`, solo datos propios)
 
-| Grupo | Rutas principales |
-|---|---|
-| Inicio | `GET /home`, `GET /notifications`, `POST /notifications/{id}/read`, `GET /announcements`, `POST /announcements/{id}/read` |
-| Oportunidades | `GET /leads`, `GET /leads/{id}`, `PATCH /leads/{id}`, `POST /leads/{id}/activities`, `POST /leads/{id}/first-contact`, `POST /leads/{id}/stage`, `POST /leads/{id}/discard` |
-| Precios | `PATCH /leads/{id}/items/{item}` (descuento dentro del tope; si no, solicita aprobación) |
-| Cartera | `GET/POST /companies`, `PATCH /companies/{id}`, `POST /imports`, `POST /imports/{id}/confirm`, `POST /companies/{id}/do-not-contact` |
-| Invitaciones | `POST /companies/invite` (selección de la cartera; entra a la cola de Difusión) |
-| Plano | `GET /stands` |
-| Reservas | `POST /stands/{id}/reserve`, `POST /reservations/{id}/sell`, `POST /reservations/{id}/release` |
-| Documentos | `POST /documents` (generar), `PATCH /documents/{id}` (texto adicional), `POST /documents/{id}/submit`, `POST /documents/{id}/send`, `GET /documents/{id}/download`, `GET /documents/{id}/share-link` |
-| Plantillas | `GET /templates`, `POST /templates/{id}/preview` (solo lectura; los ejecutivos no crean ni editan plantillas, R7) |
-| Perfil | `GET/PUT /profile`, `POST /password/change` |
-| Reportes | `GET /reports/{tipo}` |
+| Grupo         | Rutas principales                                                                                                                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inicio        | `GET /home`, `GET /notifications`, `POST /notifications/{id}/read`, `GET /announcements`, `POST /announcements/{id}/read`                                                                            |
+| Oportunidades | `GET /leads`, `GET /leads/{id}`, `PATCH /leads/{id}`, `POST /leads/{id}/activities`, `POST /leads/{id}/first-contact`, `POST /leads/{id}/stage`, `POST /leads/{id}/discard`                          |
+| Precios       | `PATCH /leads/{id}/items/{item}` (descuento dentro del tope; si no, solicita aprobación)                                                                                                             |
+| Cartera       | `GET/POST /companies`, `PATCH /companies/{id}`, `POST /imports`, `POST /imports/{id}/confirm`, `POST /companies/{id}/do-not-contact`                                                                 |
+| Invitaciones  | `POST /companies/invite` (selección de la cartera; entra a la cola de Difusión)                                                                                                                      |
+| Plano         | `GET /stands`                                                                                                                                                                                        |
+| Reservas      | `POST /stands/{id}/reserve`, `POST /reservations/{id}/sell`, `POST /reservations/{id}/release`                                                                                                       |
+| Documentos    | `POST /documents` (generar), `PATCH /documents/{id}` (texto adicional), `POST /documents/{id}/submit`, `POST /documents/{id}/send`, `GET /documents/{id}/download`, `GET /documents/{id}/share-link` |
+| Plantillas    | `GET /templates`, `POST /templates/{id}/preview` (solo lectura; los ejecutivos no crean ni editan plantillas, R7)                                                                                    |
+| Perfil        | `GET/PUT /profile`, `POST /password/change`                                                                                                                                                          |
+| Reportes      | `GET /reports/{tipo}`                                                                                                                                                                                |
 
 ### 9.5 Presidencia (`/v1/presidencia`)
 
@@ -514,11 +522,11 @@ Sin endpoints internos en la v1 (R5: n8n y webhooks retirados).
 
 ## 12. Entornos y despliegue
 
-| Entorno | Servicios | Notas |
-|---|---|---|
-| Local | `api`, `worker`, `db`, `mailpit` (+ `minio` opcional) | Datos ficticios; `.env` fuera de Git |
-| Pruebas | Mismo Compose; opciones en `07-entornos-de-prueba-gratuitos.md` | Condiciones verificadas el 29-nov-2026; nunca con clientes reales; panel y API bajo el mismo origen (ver 07) |
-| Producción | VPS con Compose, Caddy, PostgreSQL con volumen, respaldos externos | Sitio estático en Hostinger |
+| Entorno    | Servicios                                                          | Notas                                                                                                        |
+| ---------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Local      | `api`, `worker`, `db`, `mailpit` (+ `minio` opcional)              | Datos ficticios; `.env` fuera de Git                                                                         |
+| Pruebas    | Mismo Compose; opciones en `07-entornos-de-prueba-gratuitos.md`    | Condiciones verificadas el 29-nov-2026; nunca con clientes reales; panel y API bajo el mismo origen (ver 07) |
+| Producción | VPS con Compose, Caddy, PostgreSQL con volumen, respaldos externos | Sitio estático en Hostinger                                                                                  |
 
 - Migraciones Alembic antes de levantar la API; compatibles hacia atrás.
 - `/health` y `/ready`; monitoreo externo; Sentry; logs JSON.
@@ -557,10 +565,10 @@ Fuente: https://www.expoinmobiliariayconstruccion.com/ consultado el 29 de novie
 
 **Paquetes (`packages`):**
 
-| Paquete | Precio | Descripción | Beneficios publicados |
-|---|---|---|---|
-| Oro | $us 2.500 | Para empresas que buscan una presencia destacada en pabellón. | Stand de 9 m² en ubicación preferencial; logo en material gráfico y redes oficiales; menciones durante el evento; 3 credenciales para expositores |
-| Platino | $us 4.500 | Máxima visibilidad y ubicación estratégica en accesos principales. | Stand de 18 m² en esquina o acceso norte; logo destacado en pórtico principal; entrevista y cobertura en medios aliados; 6 credenciales + pases VIP para clientes; espacio en el ciclo de conferencias |
+| Paquete  | Precio    | Descripción                                                          | Beneficios publicados                                                                                                                                                                                                     |
+| -------- | --------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Oro      | $us 2.500 | Para empresas que buscan una presencia destacada en pabellón.        | Stand de 9 m² en ubicación preferencial; logo en material gráfico y redes oficiales; menciones durante el evento; 3 credenciales para expositores                                                                         |
+| Platino  | $us 4.500 | Máxima visibilidad y ubicación estratégica en accesos principales.   | Stand de 18 m² en esquina o acceso norte; logo destacado en pórtico principal; entrevista y cobertura en medios aliados; 6 credenciales + pases VIP para clientes; espacio en el ciclo de conferencias                    |
 | Diamante | $us 7.500 | Copatrocinio oficial con presencia en todas las plataformas y sedes. | Isla central de 36 m² con diseño libre; presencia en medios nacionales e internacionales; participación en la Rueda de Negocios VIP; 10 credenciales + pases ilimitados; presencia en las ediciones de Santa Cruz y Miami |
 
 **Zonas:** el sitio muestra p. ej. «Lateral Este · Sector Norte (Fila 1)» para el stand 01; la correspondencia con las zonas Este, Oeste, Norte y Sur del modelo se confirma al recibir el código del plano (P23).

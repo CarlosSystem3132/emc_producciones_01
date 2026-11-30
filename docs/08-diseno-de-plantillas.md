@@ -107,7 +107,7 @@ El HTML del dueño, el sitio publicado y las decisiones confirmadas no coinciden
 | Paquete Oro | $1.800 USD; sin stand en la lista | $us 2.500; «Stand de 9 m²» | Ídem |
 | Qué incluye el stand de $98/m² | Panelería, energía eléctrica, limpieza, seguridad y cenefa | Otra lista (estructura de aluminio, paneles, cenefa, spot LED, toma eléctrica, acreditaciones, catálogo) | Beneficios estándar editables |
 | Contacto | WhatsApp +591 67344408; fijo +591 3 2101468; correo contacto@expoinmobiliariayconstruccion.com; oficina en Santa Cruz | Dos números de WhatsApp distintos y un correo Gmail | El administrador edita los datos |
-| Fecha | Mes y año (abril de 2027) o rango | 21, 22 y 23 de abril de 2027 | 20 de abril de 2027 (P20) |
+| Fecha | Mes y año (abril de 2027) o rango | 21, 22 y 23 de abril de 2027 | 21, 22 y 23 de abril de 2027 (P20) |
 
 ## 10. Cómo cambiar el diseño
 

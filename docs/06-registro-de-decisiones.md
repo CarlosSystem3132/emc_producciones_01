@@ -11,8 +11,6 @@ Versión 1.1 · 29 de noviembre de 2026 · Complementa a `01-documento-maestro.m
 
 | ID | Decisión | Dónde se aplicó |
 |---|---|---|
-| C1 | El código se delega mayormente a una IA; lo importante es la documentación limpia y las skills | `skills/`, `01` §10 |
-| C2 | El evento es el 20 de abril de 2027 (el sitio publicado indica 21–23 de abril: pendiente P20) | `01` §1, §10, §15 |
 | C3 | La base inicial es de 5 empresas (el «50» era un ejemplo); los 4 ejecutivos están activos | `01` §1, §10 |
 | C4 | Los stands ya vendidos los registra el administrador desde su panel | `02` §5, `03` 3.12.1, `04` 3.8, `05` AF-13 |
 | C5 | El sitio Astro está en Hostinger y el administrador tiene acceso al dominio y al DNS; el correo de envío aún no existe y lo puede crear | `01` §8, §15 (P10, P22) |
@@ -22,6 +20,11 @@ Versión 1.1 · 29 de noviembre de 2026 · Complementa a `01-documento-maestro.m
 | C9 | El objetivo es vincular los stands a la página Astro y gestionarlos desde los paneles | `01` §3, §6 |
 | C10 | Entrega en un zip con todos los documentos .md | Este paquete |
 | C11 | Todas las plantillas PDF usan el diseño del HTML EXPOINCO entregado por el dueño (30-nov-2026); se agrega al zip | `08`; `design/`; `templates/layouts/expoinco/` |
+| C12 | La fecha del evento es **21, 22 y 23 de abril de 2027** (referencia del sitio publicado; el countdown del sitio apunta al 21-abr 09:00 Bolivia). P20 cerrado | `01` §1, §10, §15; textos, constancias y calendario de la Fase 7 |
+| C13 | Los paquetes se conforman **unindo stands contiguos**: Oro = 1 stand de 9 m²; Platino = 2 stands (18 m²); Diamante = 4 stands (36 m², isla central). Los stands sí se pueden unir (P2 y P21 cerrados). El precio del paquete sigue **reemplazando** al del stand (C7) | Modelo de paquetes y cotización; AF-01 ya soporta 1..N stands por solicitud; `02` §4.8 |
+| C14 | Los precios de paquetes del sitio son **datos iniciales NO definitivos**: el administrador edita precios y detalles de cada paquete (y la lista de beneficios del stand) desde el panel. P25 cerrado | Seeds de `packages` y `organization_settings`; `03` pantallas de paquetes y configuración |
+| C15 | **M-01 y M-02 aprobadas** (pasan a Confirmada): se implementan en el flujo de bloqueo de la Fase 1. M-01 incluye ambos mecanismos configurables: extensión del bloqueo por botón del ejecutivo (una vez, minutos configurables) y congelamiento del conteo fuera de la ventana laboral. M-02 limita a una solicitud con bloqueo activo por contacto (correo, WhatsApp o empresa) con enfriamiento configurable al expirar | `02` §3, `05` AF-01/AF-02 |
+| C16 | Los 52 stands se siembran **disponibles y limpios**: las marcas «reservado» del frontend actual (stands 3, 9, 25, 33, 41, 50) son datos de demostración y no representan ventas reales | `docs/data/stands-52.json`; seed de stands (Fase 0b) |
 
 ---
 
@@ -53,27 +56,16 @@ Cada recorte indica qué se retiró, qué queda, la razón y por qué no es crí
 | T4 | Faltaba la transición Disponible → Vendido, necesaria para C4 | Transición solo del administrador (venta directa) y su flujo | `02` §5, §9.3; `05` AF-13 |
 | T5 | «Solo propios» no estaba definido y una empresa sin propietario podía asignarse a ejecutivos distintos en solicitudes sucesivas | Definición de «propio» y propietario al crear el primer lead | `02` §6 (regla 8), §8 |
 | T6 | Variables de plantilla con la suma obsoleta (`total.base`, `total.paquete`) y sin NIT ni datos legales de EMC | Variables `total.precio_stand`, `total.precio_paquete`, `total.precio_aplicado`, `remitente.nit`, `remitente.datos_legales` | `03` §6 |
-| T7 | El documento 1.0 citaba una carpeta `skills/` que no estaba en el paquete | Se crearon `AGENTS.md` y 11 skills | `skills/` |
-
-### Convenciones técnicas adoptadas en las skills
-
-Son decisiones de implementación sin impacto de negocio; el dueño puede cambiarlas.
-
-- Un recurso de otro ejecutivo responde **404** (no revela que existe).
-- El dinero se calcula con `Decimal` / `numeric(12,2)`; el redondeo es a 2 decimales, mitad hacia arriba (no definido por el negocio: confirmar).
-- Los códigos de error son estables y se devuelven como `application/problem+json`.
-- Los PDF se renderizan con WeasyPrint fijado a una versión exacta; desde la 68 el `url_fetcher` es una clase (`08` §7). Un cuerpo que no cabe en una hoja se rechaza con error; no pasa a una segunda hoja.
-
 ---
 
-## 4. Propuestas pendientes de aprobación
+## 4. Propuestas aprobadas
 
 El análisis completo y la evidencia están en `00-analisis-de-viabilidad.md`.
 
 | ID | Propuesta | Efecto | Decide |
 |---|---|---|---|
-| M-01 | Permitir al ejecutivo **extender el bloqueo** (minutos configurables) y/o no contar el tiempo fuera del horario laboral | Evita que el stand se libere antes de que alguien contacte al cliente (el bloqueo dura 30 minutos y el primer contacto se mide en 4 horas laborales) | Dueño |
-| M-02 | **Limitar los bloqueos por contacto**: una solicitud con bloqueo activo por correo, WhatsApp o empresa, y enfriamiento tras expirar | Impide que una persona acapare el inventario repitiendo el formulario cada 30 minutos | Dueño |
+| M-01 | Permitir al ejecutivo **extender el bloqueo** (minutos configurables) y/o no contar el tiempo fuera del horario laboral | Evita que el stand se libere antes de que alguien contacte al cliente (el bloqueo dura 30 minutos y el primer contacto se mide en 4 horas laborales) | **Confirmada 30-nov-2026 (C15)** |
+| M-02 | **Limitar los bloqueos por contacto**: una solicitud con bloqueo activo por correo, WhatsApp o empresa, y enfriamiento tras expirar | Impide que una persona acapare el inventario repitiendo el formulario cada 30 minutos | **Confirmada 30-nov-2026 (C15)** |
 | M-03 | Usar el **directorio de empresas del sitio** como lista de prospección (el administrador valida y se usan solo datos públicos de contacto empresarial) | Resuelve el verdadero cuello de botella: la base real es de 5 empresas | Dueño |
 | M-04 | Crear el **buzón de envío en el dominio** con SPF, DKIM y DMARC, y preferir SMTP con contraseña de aplicación o una app interna de Workspace antes que un OAuth en modo de prueba | Entregabilidad de las invitaciones y estabilidad de la cuenta | Dueño |
 | M-05 | Conectar el layout **`invitacion`** (invitación comercial de una hoja del HTML EXPOINCO) como un documento PDF más, que el ejecutivo envía por correo o WhatsApp | El diseño ya está implementado y probado, pero hoy el alcance no incluye ese documento; requiere un tipo de plantilla y su aprobación | Dueño |
@@ -86,10 +78,11 @@ Están en `01-documento-maestro.md` §15. Bloquean tareas concretas:
 
 | Pendiente | Bloquea |
 |---|---|
-| P20 (fecha del evento) | Textos de constancia, correos y sitio; calendario de la Fase 6 |
-| P21 (paquetes de 18 y 36 m²) | Modelo de paquetes y cotización; la meta «52 de 52» |
-| P23 (datos de los 52 stands) | Carga inicial de stands y conexión del plano |
-| P17 (código del plano) | Fase 2 (conexión del plano) |
+| ~~P20 (fecha del evento)~~ | **Resuelto (C12)**: 21–23 de abril de 2027 |
+| ~~P21 (paquetes de 18 y 36 m²)~~ | **Resuelto (C13)**: los paquetes unen stands (Oro 1, Platino 2, Diamante 4) |
+| ~~P23 (datos de los 52 stands)~~ | **Resuelto**: `docs/data/stands-52.json`, todos disponibles (C16); códigos y zonas editables en el panel |
+| ~~P17 (código del plano)~~ | **Resuelto**: revisado en `src/components/InteractivePlano.tsx` (bitácora 09) |
 | P22 (buzón de envío) | Fase 3 (campañas y correo real) |
-| P25 (cifras comerciales y qué incluye cada paquete) | Carga de paquetes y cualquier documento con precios |
+| ~~P25 (cifras comerciales y qué incluye cada paquete)~~ | **Resuelto (C14)**: precios del sitio como datos iniciales editables por el administrador |
 | P26 (datos de contacto) | Pie de todos los documentos |
+| P28 (ventana laboral para M-01, M-02, alertas y campañas) | **Nuevo**: supuesto de trabajo lun–vie 09:00–18:00 `America/La_Paz`, configurable en `organization_settings`; confirmar con EMC |

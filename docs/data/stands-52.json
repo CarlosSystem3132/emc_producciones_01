@@ -1,0 +1,843 @@
+{
+  "version": 1,
+  "source": "Derivado de frontend/src/components/InteractivePlano.tsx (sectores, coordenadas del plano y flags del sitio actual). Zona = primer segmento del sector (validada con las coordenadas del plano); tipo: Pabellón Central = interior (36) y Lateral/Acceso = exterior (16, maquinaria pesada), coincidente con docs/01 §5. Pendiente de confirmación del dueño.",
+  "notes": {
+    "site_reserved": "Aparecen como reservados en el sitio público actual (6 stands). El administrador los registra como venta directa al implementarse esa función (Fase 1).",
+    "price_per_m2": "98 USD/m² (tarifa oficial publicada; editable en Configuración).",
+    "stand_codes": "Código = número del plano con relleno de ceros (01..52), como se muestra en el sitio."
+  },
+  "stands": [
+    {
+      "code": "01",
+      "zone": "este",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 434,
+        "y": 292,
+        "tx": 451,
+        "ty": 304,
+        "sector": "Lateral Este · Sector Norte (Fila 1)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "02",
+      "zone": "este",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 434,
+        "y": 264,
+        "tx": 451,
+        "ty": 276,
+        "sector": "Lateral Este · Sector Norte (Fila 2)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "03",
+      "zone": "este",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 434,
+        "y": 236,
+        "tx": 451,
+        "ty": 248,
+        "sector": "Lateral Este · Sector Norte (Fila 3)"
+      },
+      "site_reserved": true,
+      "notes": ""
+    },
+    {
+      "code": "04",
+      "zone": "norte",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 343,
+        "y": 168,
+        "tx": 360,
+        "ty": 180,
+        "sector": "Acceso Norte · Zona Preferencial"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "05",
+      "zone": "norte",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 304,
+        "y": 168,
+        "tx": 321,
+        "ty": 180,
+        "sector": "Acceso Norte · Zona Preferencial"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "06",
+      "zone": "oeste",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 212,
+        "y": 236,
+        "tx": 229,
+        "ty": 248,
+        "sector": "Lateral Oeste · Sector Norte (Fila 1)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "07",
+      "zone": "oeste",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 212,
+        "y": 264,
+        "tx": 229,
+        "ty": 276,
+        "sector": "Lateral Oeste · Sector Norte (Fila 2)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "08",
+      "zone": "oeste",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 212,
+        "y": 292,
+        "tx": 229,
+        "ty": 304,
+        "sector": "Lateral Oeste · Sector Norte (Fila 3)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "09",
+      "zone": "oeste",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 212,
+        "y": 372,
+        "tx": 229,
+        "ty": 384,
+        "sector": "Lateral Oeste · Sector Sur (Fila 1)"
+      },
+      "site_reserved": true,
+      "notes": ""
+    },
+    {
+      "code": "10",
+      "zone": "oeste",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 212,
+        "y": 400,
+        "tx": 229,
+        "ty": 412,
+        "sector": "Lateral Oeste · Sector Sur (Fila 2)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "11",
+      "zone": "oeste",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 212,
+        "y": 428,
+        "tx": 229,
+        "ty": 440,
+        "sector": "Lateral Oeste · Sector Sur (Fila 3)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "12",
+      "zone": "sur",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 304,
+        "y": 496,
+        "tx": 321,
+        "ty": 508,
+        "sector": "Acceso Sur Principal · Ala Oeste"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "13",
+      "zone": "sur",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 343,
+        "y": 496,
+        "tx": 360,
+        "ty": 508,
+        "sector": "Acceso Sur Principal · Ala Este"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "14",
+      "zone": "este",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 434,
+        "y": 428,
+        "tx": 451,
+        "ty": 440,
+        "sector": "Lateral Este · Sector Sur (Fila 3)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "15",
+      "zone": "este",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 434,
+        "y": 400,
+        "tx": 451,
+        "ty": 412,
+        "sector": "Lateral Este · Sector Sur (Fila 2)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "16",
+      "zone": "este",
+      "type": "exterior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 434,
+        "y": 372,
+        "tx": 451,
+        "ty": 384,
+        "sector": "Lateral Este · Sector Sur (Fila 1)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "17",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 382,
+        "y": 456,
+        "tx": 399,
+        "ty": 468,
+        "sector": "Pabellón Central Sur · Col. Este (Fila 1)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "18",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 382,
+        "y": 428,
+        "tx": 399,
+        "ty": 440,
+        "sector": "Pabellón Central Sur · Col. Este (Fila 2)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "19",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 382,
+        "y": 400,
+        "tx": 399,
+        "ty": 412,
+        "sector": "Pabellón Central Sur · Col. Este (Fila 3)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "20",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 382,
+        "y": 372,
+        "tx": 399,
+        "ty": 384,
+        "sector": "Pabellón Central Sur · Col. Este (Fila 4)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "21",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 382,
+        "y": 344,
+        "tx": 399,
+        "ty": 356,
+        "sector": "Pabellón Central Sur · Col. Este (Fila 5)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "22",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 382,
+        "y": 292,
+        "tx": 399,
+        "ty": 304,
+        "sector": "Pabellón Central Norte · Col. Este (Fila 1)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "23",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 382,
+        "y": 264,
+        "tx": 399,
+        "ty": 276,
+        "sector": "Pabellón Central Norte · Col. Este (Fila 2)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "24",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 382,
+        "y": 236,
+        "tx": 399,
+        "ty": 248,
+        "sector": "Pabellón Central Norte · Col. Este (Fila 3)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "25",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 382,
+        "y": 208,
+        "tx": 399,
+        "ty": 220,
+        "sector": "Pabellón Central Norte · Col. Este (Fila 4)"
+      },
+      "site_reserved": true,
+      "notes": ""
+    },
+    {
+      "code": "26",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 343,
+        "y": 456,
+        "tx": 360,
+        "ty": 468,
+        "sector": "Pabellón Central Sur · Columna 2 (Fila 1)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "27",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 343,
+        "y": 428,
+        "tx": 360,
+        "ty": 440,
+        "sector": "Pabellón Central Sur · Columna 2 (Fila 2)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "28",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 343,
+        "y": 400,
+        "tx": 360,
+        "ty": 412,
+        "sector": "Pabellón Central Sur · Columna 2 (Fila 3)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "29",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 343,
+        "y": 372,
+        "tx": 360,
+        "ty": 384,
+        "sector": "Pabellón Central Sur · Columna 2 (Fila 4)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "30",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 343,
+        "y": 344,
+        "tx": 360,
+        "ty": 356,
+        "sector": "Pabellón Central Sur · Columna 2 (Fila 5)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "31",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 343,
+        "y": 292,
+        "tx": 360,
+        "ty": 304,
+        "sector": "Pabellón Central Norte · Columna 2 (Fila 1)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "32",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 343,
+        "y": 264,
+        "tx": 360,
+        "ty": 276,
+        "sector": "Pabellón Central Norte · Columna 2 (Fila 2)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "33",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 343,
+        "y": 236,
+        "tx": 360,
+        "ty": 248,
+        "sector": "Pabellón Central Norte · Columna 2 (Fila 3)"
+      },
+      "site_reserved": true,
+      "notes": ""
+    },
+    {
+      "code": "34",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 343,
+        "y": 208,
+        "tx": 360,
+        "ty": 220,
+        "sector": "Pabellón Central Norte · Columna 2 (Fila 4)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "35",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 304,
+        "y": 456,
+        "tx": 321,
+        "ty": 468,
+        "sector": "Pabellón Central Sur · Columna 3 (Fila 1)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "36",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 304,
+        "y": 428,
+        "tx": 321,
+        "ty": 440,
+        "sector": "Pabellón Central Sur · Columna 3 (Fila 2)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "37",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 304,
+        "y": 400,
+        "tx": 321,
+        "ty": 412,
+        "sector": "Pabellón Central Sur · Columna 3 (Fila 3)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "38",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 304,
+        "y": 372,
+        "tx": 321,
+        "ty": 384,
+        "sector": "Pabellón Central Sur · Columna 3 (Fila 4)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "39",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 304,
+        "y": 344,
+        "tx": 321,
+        "ty": 356,
+        "sector": "Pabellón Central Sur · Columna 3 (Fila 5)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "40",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 304,
+        "y": 292,
+        "tx": 321,
+        "ty": 304,
+        "sector": "Pabellón Central Norte · Columna 3 (Fila 1)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "41",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 304,
+        "y": 264,
+        "tx": 321,
+        "ty": 276,
+        "sector": "Pabellón Central Norte · Columna 3 (Fila 2)"
+      },
+      "site_reserved": true,
+      "notes": ""
+    },
+    {
+      "code": "42",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 304,
+        "y": 236,
+        "tx": 321,
+        "ty": 248,
+        "sector": "Pabellón Central Norte · Columna 3 (Fila 3)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "43",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 304,
+        "y": 208,
+        "tx": 321,
+        "ty": 220,
+        "sector": "Pabellón Central Norte · Columna 3 (Fila 4)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "44",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 265,
+        "y": 456,
+        "tx": 282,
+        "ty": 468,
+        "sector": "Pabellón Central Sur · Col. Oeste (Fila 1)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "45",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 265,
+        "y": 428,
+        "tx": 282,
+        "ty": 440,
+        "sector": "Pabellón Central Sur · Col. Oeste (Fila 2)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "46",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 265,
+        "y": 400,
+        "tx": 282,
+        "ty": 412,
+        "sector": "Pabellón Central Sur · Col. Oeste (Fila 3)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "47",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 265,
+        "y": 372,
+        "tx": 282,
+        "ty": 384,
+        "sector": "Pabellón Central Sur · Col. Oeste (Fila 4)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "48",
+      "zone": "sur",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 265,
+        "y": 344,
+        "tx": 282,
+        "ty": 356,
+        "sector": "Pabellón Central Sur · Col. Oeste (Fila 5)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "49",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 265,
+        "y": 292,
+        "tx": 282,
+        "ty": 304,
+        "sector": "Pabellón Central Norte · Col. Oeste (Fila 1)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "50",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 265,
+        "y": 264,
+        "tx": 282,
+        "ty": 276,
+        "sector": "Pabellón Central Norte · Col. Oeste (Fila 2)"
+      },
+      "site_reserved": true,
+      "notes": ""
+    },
+    {
+      "code": "51",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 265,
+        "y": 236,
+        "tx": 282,
+        "ty": 248,
+        "sector": "Pabellón Central Norte · Col. Oeste (Fila 3)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    },
+    {
+      "code": "52",
+      "zone": "norte",
+      "type": "interior",
+      "area_m2": 9.0,
+      "price_per_m2": 98,
+      "map_ref": {
+        "x": 265,
+        "y": 208,
+        "tx": 282,
+        "ty": 220,
+        "sector": "Pabellón Central Norte · Col. Oeste (Fila 4)"
+      },
+      "site_reserved": false,
+      "notes": ""
+    }
+  ]
+}

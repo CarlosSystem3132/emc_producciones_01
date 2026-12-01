@@ -1,0 +1,30 @@
+# Configuración de herramientas de calidad (ruff, mypy, pytest).
+# Las dependencias viven en requirements*.txt (estructura definida en docs/02 §1.4).
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4"]
+# B008: los `Depends(...)` en argumentos por defecto son el mecanismo de
+# inyección de dependencias de FastAPI, no una llamada indebida.
+ignore = ["E501", "B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.mypy]
+python_version = "3.12"
+disallow_untyped_defs = true
+warn_unused_ignores = true
+warn_return_any = true
+ignore_missing_imports = true
+exclude = ["^migrations/"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+pythonpath = ["."]

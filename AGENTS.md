@@ -8,15 +8,16 @@ La página actual incluye: información del evento, plano de stands, paquetes, b
 
 ### Estado del backend (actualizado 01-dic-2026)
 
-La **Fase 0 (Fundamentos)** está implementada y validada en `backend/`:
+La **Fase 0 (Fundamentos)** está implementada y validada en `backend/` (construida desde cero el 01-dic-2026; el repositorio no contenía código backend):
 
-- API FastAPI + n8n + migraciones Alembic + Docker Compose + CI (ruff, mypy, migraciones, pytest, pip-audit, npm audit).
-- Esquema inicial (identidad, inventario y comercial base) con extensiones `citext`, `pg_trgm` y `unaccent`.
-- Autenticación y roles: login, refresh rotativo (cookie httpOnly), logout, `/me` y cambio de contraseña; Argon2id + JWT; bloqueo tras intentos fallidos.
-- Semillas idempotentes (`python -m app.seeds.seed`): 52 stands desde `docs/data/stands-52.json` (archivo del repositorio), paquetes, rubros, ajustes, usuarios y 5 empresas de ejemplo (detalles y credenciales de desarrollo en `backend/README.md`).
-- 17 pruebas funcionales en verde contra PostgreSQL real.
+- API FastAPI + migraciones Alembic + Dockerfile + Docker Compose (`api`, `n8n`, `db`, `mailpit`) + CI (ruff, mypy, migraciones, pytest, pip-audit, npm audit).
+- Esquema inicial (identidad, inventario y comercial base; `docs/04` §1.1–§1.3) con extensiones `citext`, `pg_trgm` y `unaccent`.
+- Autenticación y roles: login, refresh rotativo (cookie httpOnly) con detección de reuso, logout, `/me` y cambio de contraseña; Argon2id + JWT; bloqueo tras intentos fallidos.
+- Guardia `/v1/internal/*` con `X-Internal-Key` y rutas de salud (`/health`, `/ready`).
+- Semillas idempotentes (`python -m app.seeds.seed`): 52 stands desde `docs/data/stands-52.json` (derivado del plano del frontend; pendiente de confirmación), paquetes, rubros, ajustes, usuarios y 5 empresas de ejemplo (detalles y credenciales de desarrollo en `backend/README.md`).
+- 25 pruebas funcionales en verde contra PostgreSQL real (sin Docker: `backend/scripts/setup-dev-pg.sh`).
 
-La IA continúa con la **Fase 1 (núcleo comercial)** sin adelantar otras fases (`docs/09-plan-de-desarrollo.md` §1). La Fase 1 incluye la migración de ajuste que alinea el esquema con `docs/04-modelo-de-datos.md`.
+La IA continúa con la **Fase 1 (núcleo comercial)** sin adelantar otras fases (`docs/09-plan-de-desarrollo.md` §1). La Fase 1 incluye la migración de ajuste restante (`automation_runs`, `outbound_messages.claim_token`, `notifications.dedup_key`) que alinea el esquema con `docs/04-modelo-de-datos.md`; las columnas `n8n_credential`, `stands_count` y `package_group_id` ya se incluyeron en la migración inicial (ver `backend/README.md` → «Decisiones de la Fase 0»).
 
 ## Qué se construye
 

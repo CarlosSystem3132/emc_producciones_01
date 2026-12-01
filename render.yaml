@@ -1,0 +1,44 @@
+# Blueprint de Render (docs/08 §3): API Docker en Render, base en Neon.
+# Los secretos se definen en el panel de Render; aquí solo se declaran.
+services:
+  - type: web
+    name: emc-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: produccion
+      - key: TZ
+        value: America/La_Paz
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DATABASE_URL
+        sync: false            # URL de Neon (SSL incluido)
+      - key: JWT_SECRET
+        generateValue: true
+      - key: INTERNAL_API_KEY
+        generateValue: true
+      - key: SIGNING_SECRET
+        generateValue: true
+      - key: ALLOWED_ORIGINS
+        sync: false            # https://panel.dominio,https://www.dominio
+      - key: PUBLIC_SITE_URL
+        sync: false
+      - key: PANEL_URL
+        sync: false
+      - key: API_URL
+        sync: false
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_DOMAIN
+        sync: false            # .dominio (compartido entre panel y api)
+      - key: N8N_WEBHOOK_BASE_URL
+        sync: false
+      - key: N8N_WEBHOOK_SECRET
+        generateValue: true
+      - key: TURNSTILE_SECRET
+        sync: false
+      - key: SENTRY_DSN
+        sync: false

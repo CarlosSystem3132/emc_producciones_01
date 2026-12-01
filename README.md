@@ -23,15 +23,22 @@ docs/
   07-diseno-de-plantillas.md                diseño EXPOINCO, variables, bloques y render PDF
   08-entornos-y-despliegue.md               local, Render, Neon, Northflank (n8n), R2, Hostinger, variables
   09-plan-de-desarrollo.md                  stack definitivo y plan por fases
+  data/stands-52.json                       inventario de los 52 stands (para las semillas)
 design/
   EXPOINCO_PLANTILLA.html                   HTML de diseño original del dueño (referencia inmutable)
   render_test.py                            prueba de render (Carta y A4, 1 hoja, seguridad)
   samples/                                  PDF y PNG de ejemplo generados por la prueba
 templates/
   layouts/expoinco/                         layouts: membrete, invitación comercial, CSS, fuentes, logo, iconos
+backend/                                    API FastAPI (Fase 0 implementada; ver backend/README.md)
+n8n/                                        workflows de automatización (desde la Fase 2)
+frontend/                                   sitio público Astro (Hostinger)
+docker-compose.yml, render.yaml             entorno local y blueprint de despliegue
 ```
 
-El código (`backend/`, `frontend/`, `n8n/`) y `docs/data/stands-52.json` viven en el repositorio del proyecto y no forman parte de este paquete. El backend implementado se documenta en `backend/README.md`.
+El código vive en este repositorio: `frontend/` (sitio Astro), `backend/` (API FastAPI,
+Fase 0) y `n8n/` (workflows desde la Fase 2). El backend implementado se documenta en
+`backend/README.md`.
 
 ## Orden de lectura
 

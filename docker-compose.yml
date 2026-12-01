@@ -1,0 +1,68 @@
+# Entorno local de la Plataforma Comercial EMC (docs/08 §1).
+# Servicios: api, n8n, db (PostgreSQL 16 con contrib) y mailpit (correo de prueba).
+# Uso: copiar .env.example a .env y ejecutar `docker compose up`.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: emc
+      POSTGRES_PASSWORD: emc
+      POSTGRES_DB: emc
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U emc"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://emc:emc@db:5432/emc
+      TZ: America/La_Paz
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  n8n:
+    # Versión fija de n8n Community (docs/08 §4). Ajustar al número validado antes de producción.
+    image: n8nio/n8n:1.72.1
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-dev-only-n8n-key-cambiar}
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: db
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: emc
+      DB_POSTGRESDB_USER: emc
+      DB_POSTGRESDB_PASSWORD: emc
+      GENERIC_TIMEZONE: America/La_Paz
+      TZ: America/La_Paz
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+      WEBHOOK_URL: http://localhost:5678/
+    ports:
+      - "5678:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      db:
+        condition: service_healthy
+
+  mailpit:
+    # SMTP de desarrollo: los correos salen a Mailpit, nunca a internet.
+    image: axllent/mailpit:v1.20
+    ports:
+      - "8025:8025"   # interfaz web
+      - "1025:1025"   # SMTP
+
+volumes:
+  pgdata:
+  n8n_data:

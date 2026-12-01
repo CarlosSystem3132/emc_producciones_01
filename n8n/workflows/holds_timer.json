@@ -1,0 +1,164 @@
+{
+  "name": "holds_timer",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "hold-created",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Webhook hold-created",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-420, 0],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "EMC Webhook Secret",
+          "id": "REEMPLAZAR_AL_IMPORTAR"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{ DateTime.fromISO($json.body.expires_at).minus({ minutes: 10 }).toISO() }}"
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Esperar al minuto 20",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [-200, -120],
+      "webhookId": "holds-timer-wait-alert"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $vars.EMC_API_URL }}/v1/internal/holds/alert",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $vars.EMC_INTERNAL_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ lead_id: $json.body.lead_id, stand_ids: $json.body.stand_ids }) }}",
+        "options": {
+          "timeout": 90000,
+          "retry": {
+            "retry": {
+              "maxTries": 3,
+              "waitBetween": 30000
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Alerta por expirar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [20, -120]
+    },
+    {
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{ $json.body.expires_at }}"
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Esperar al vencimiento",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [240, 0],
+      "webhookId": "holds-timer-wait-expire"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $vars.EMC_API_URL }}/v1/internal/holds/expire",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $vars.EMC_INTERNAL_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 90000,
+          "retry": {
+            "retry": {
+              "maxTries": 3,
+              "waitBetween": 30000
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Liberar bloqueos vencidos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 0]
+    }
+  ],
+  "connections": {
+    "Webhook hold-created": {
+      "main": [
+        [
+          {
+            "node": "Esperar al minuto 20",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar al minuto 20": {
+      "main": [
+        [
+          {
+            "node": "Alerta por expirar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerta por expirar": {
+      "main": [
+        [
+          {
+            "node": "Esperar al vencimiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar al vencimiento": {
+      "main": [
+        [
+          {
+            "node": "Liberar bloqueos vencidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionTimeout": 300,
+    "timezone": "America/La_Paz"
+  },
+  "active": false
+}

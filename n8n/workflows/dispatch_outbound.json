@@ -1,0 +1,399 @@
+{
+  "name": "dispatch_outbound",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "outbound-ready",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0021-4000-8000-000000000021",
+      "name": "Webhook outbound-ready",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-620, -120],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "EMC Webhook Secret",
+          "id": "REEMPLAZAR_AL_IMPORTAR"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "* 8-19 * * 1-6"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0022-4000-8000-000000000022",
+      "name": "Cada minuto (ventana)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-620, 80]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $vars.EMC_API_URL }}/v1/internal/outbound/claim",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $vars.EMC_INTERNAL_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"limit\": 10}",
+        "options": {
+          "timeout": 90000,
+          "retry": {
+            "retry": {
+              "maxTries": 3,
+              "waitBetween": 30000
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-0023-4000-8000-000000000023",
+      "name": "Reclamar mensajes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-380, -20]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.document_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0024-4000-8000-000000000024",
+      "name": "¿Tiene documento?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [-160, -20]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $vars.EMC_API_URL }}/v1/internal/documents/{{ $json.document_id }}/pdf?claim_token={{ $json.claim_token }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $vars.EMC_INTERNAL_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 90000,
+          "retry": {
+            "retry": {
+              "maxTries": 3,
+              "waitBetween": 30000
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-0025-4000-8000-000000000025",
+      "name": "Descargar PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [60, -160]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Reclamar mensajes').item.json.sender.email }}",
+        "toEmail": "={{ $('Reclamar mensajes').item.json.to }}",
+        "subject": "={{ $('Reclamar mensajes').item.json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $('Reclamar mensajes').item.json.body }}",
+        "options": {
+          "replyTo": "={{ $('Reclamar mensajes').item.json.reply_to || undefined }}",
+          "attachments": "data",
+          "appendAttribution": false
+        }
+      },
+      "id": "a1b2c3d4-0026-4000-8000-000000000026",
+      "name": "Enviar correo con PDF",
+      "type": "n8n-nodes-base.sendEmail",
+      "typeVersion": 2.1,
+      "position": [280, -160],
+      "credentials": {
+        "smtp": {
+          "name": "SMTP EMC",
+          "id": "REEMPLAZAR_AL_IMPORTAR"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.sender.email }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.body }}",
+        "options": {
+          "replyTo": "={{ $json.reply_to || undefined }}",
+          "appendAttribution": false
+        }
+      },
+      "id": "a1b2c3d4-0027-4000-8000-000000000027",
+      "name": "Enviar correo simple",
+      "type": "n8n-nodes-base.sendEmail",
+      "typeVersion": 2.1,
+      "position": [60, 120],
+      "credentials": {
+        "smtp": {
+          "name": "SMTP EMC",
+          "id": "REEMPLAZAR_AL_IMPORTAR"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0028-4000-8000-000000000028",
+      "name": "¿Falló el envío?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [500, -20]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $vars.EMC_API_URL }}/v1/internal/outbound/{{ $('Reclamar mensajes').item.json.id }}/result",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $vars.EMC_INTERNAL_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ claim_token: $('Reclamar mensajes').item.json.claim_token, status: 'enviado', error: '' }) }}",
+        "options": {
+          "timeout": 90000,
+          "retry": {
+            "retry": {
+              "maxTries": 3,
+              "waitBetween": 30000
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-0029-4000-8000-000000000029",
+      "name": "Reportar enviado",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, -140]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $vars.EMC_API_URL }}/v1/internal/outbound/{{ $('Reclamar mensajes').item.json.id }}/result",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $vars.EMC_INTERNAL_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ claim_token: $('Reclamar mensajes').item.json.claim_token, status: 'fallido', error: ($json.error && $json.error.message) || 'Error de envío SMTP' }) }}",
+        "options": {
+          "timeout": 90000,
+          "retry": {
+            "retry": {
+              "maxTries": 3,
+              "waitBetween": 30000
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-0030-4000-8000-000000000030",
+      "name": "Reportar fallido",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 100]
+    }
+  ],
+  "connections": {
+    "Webhook outbound-ready": {
+      "main": [
+        [
+          {
+            "node": "Reclamar mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cada minuto (ventana)": {
+      "main": [
+        [
+          {
+            "node": "Reclamar mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reclamar mensajes": {
+      "main": [
+        [
+          {
+            "node": "¿Tiene documento?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene documento?": {
+      "main": [
+        [
+          {
+            "node": "Descargar PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Enviar correo simple",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Descargar PDF": {
+      "main": [
+        [
+          {
+            "node": "Enviar correo con PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar correo con PDF": {
+      "main": [
+        [
+          {
+            "node": "¿Falló el envío?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar correo simple": {
+      "main": [
+        [
+          {
+            "node": "¿Falló el envío?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Falló el envío?": {
+      "main": [
+        [
+          {
+            "node": "Reportar fallido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reportar enviado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionTimeout": 300,
+    "timezone": "America/La_Paz"
+  },
+  "active": false
+}

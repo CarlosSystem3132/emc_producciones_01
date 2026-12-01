@@ -22,7 +22,6 @@ from app.core.errors import not_found
 from app.models.commercial import Company, Contact, Lead
 from app.models.documents import Document, Template, TemplateVersion
 from app.models.identity import Event, User
-from app.models.inventory import Stand
 from app.modules.settings.service import get_setting
 
 CODE_PREFIX = "CON"
@@ -251,13 +250,20 @@ async def render_constancia_pdf(session: AsyncSession, document: Document) -> by
     remitente = snapshot.get("remitente", {})
     sitio_url = snapshot.get("sitio", {}).get("url", "")
     executive = snapshot.get("ejecutivo", {})
+    # El tema solo aporta sus claves definidas: los valores por defecto del
+    # layout (nombre de marca, subtítulo, firma) se aplican cuando faltan.
+    marca = {
+        key: theme[theme_key]
+        for key, theme_key in (
+            ("nombre", "marca_nombre"),
+            ("subtitulo", "marca_subtitulo"),
+            ("firma_pie", "marca_firma_pie"),
+        )
+        if theme.get(theme_key)
+    }
     context = {
         "titulo": f"EXPOINCO · {document.code}",
-        "marca": {
-            "nombre": theme.get("marca_nombre", ""),
-            "subtitulo": theme.get("marca_subtitulo", ""),
-            "firma_pie": theme.get("marca_firma_pie", ""),
-        },
+        "marca": marca,
         "moneda": snapshot.get("moneda", "USD"),
         "evento": snapshot.get("evento", {"fecha_larga": "", "anio": "", "lugar": ""}),
         "remitente": remitente,

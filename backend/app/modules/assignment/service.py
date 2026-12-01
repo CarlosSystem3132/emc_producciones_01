@@ -7,7 +7,7 @@ asignaciones concurrentes. Todo queda en `assignment_history`.
 """
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -61,7 +61,10 @@ async def pick_executive(session: AsyncSession) -> User | None:
         user, _ = item
         # Menor carga primero; en empate, último lead más antiguo (None = nunca recibió).
         newest = last_lead[user.id]
-        return (loads[user.id], newest if isinstance(newest, datetime) else datetime.min)
+        if isinstance(newest, datetime):
+            return (loads[user.id], newest)
+        # `datetime.min` con zona: las marcas de la base son timezone-aware.
+        return (loads[user.id], datetime.min.replace(tzinfo=UTC))
 
     candidates.sort(key=sort_key)
     return candidates[0][0]

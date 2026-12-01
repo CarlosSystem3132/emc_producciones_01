@@ -24,7 +24,9 @@ from app.core import security
 from app.core.config import get_settings
 from app.core.db import session_scope
 from app.models.commercial import Company, Contact, Rubro
-from app.models.identity import Event, ExecutiveProfile, OrganizationSetting, User
+from app.models.communication import FaqItem
+from app.models.documents import Layout, Template, TemplateVersion
+from app.models.identity import Event, ExecutiveProfile, OrganizationSetting, SenderAccount, User
 from app.models.inventory import Package, Stand, Zone
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -135,8 +137,85 @@ SETTINGS_SEED: dict[str, Any] = {
 EVENT_SEED: dict[str, Any] = {
     "name": "Expo Inmobiliaria y Construcción EMC El Alto 2027",
     "venue": "Polideportivo Héroes de Octubre, El Alto, La Paz - Bolivia",
-    "goals": {"ocupacion_stands": 52},
+    "goals": {"ocupacion_stands": 52, "fecha_fin": "2027-04-23"},
 }
+
+# Preguntas frecuentes del chat (AF-09). Respuestas derivadas de los datos
+# verificables del evento y del sitio; el administrador las edita y amplía.
+FAQ_SEED: list[dict[str, Any]] = [
+    {
+        "question": "¿Cuáles son los paquetes y sus precios?",
+        "answer": (
+            "Tenemos tres paquetes: Oro a $us 2.500 (1 stand de 9 m²), Platino a "
+            "$us 4.500 (2 stands) y Diamante a $us 7.500 (4 stands). Cada paquete "
+            "incluye sus stands y beneficios de visibilidad."
+        ),
+        "keywords": ["paquete", "precio", "precios", "oro", "platino", "diamante", "costo", "cuánto"],
+    },
+    {
+        "question": "¿Cuándo y dónde es la expo?",
+        "answer": (
+            "La Expo Inmobiliaria y Construcción EMC El Alto 2027 se realiza del 21 al "
+            "23 de abril de 2027 en el Polideportivo Héroes de Octubre, El Alto, La Paz - Bolivia."
+        ),
+        "keywords": ["fecha", "cuándo", "dónde", "lugar", "evento", "abril"],
+    },
+    {
+        "question": "¿Cómo reservo un stand?",
+        "answer": (
+            "Elige tus stands en el plano y completa el formulario de solicitud. Recibirás "
+            "una constancia con tu código y un ejecutivo se comunicará contigo. El bloqueo "
+            "temporal dura 30 minutos mientras confirmas tu participación."
+        ),
+        "keywords": ["reservar", "reserva", "solicitud", "bloqueo", "formulario", "constancia"],
+    },
+    {
+        "question": "¿Cuáles son las dimensiones del stand?",
+        "answer": "Cada stand mide 3×3 metros (9 m²). Hay stands interiores en el Pabellón Central y exteriores para maquinaria pesada.",
+        "keywords": ["dimensión", "tamaño", "metros", "área", "medida", "m2"],
+    },
+    {
+        "question": "¿Puedo elegir más de un stand?",
+        "answer": "Sí, puedes solicitar hasta 4 stands en una misma solicitud; el paquete Diamante incluye 4 stands.",
+        "keywords": ["varios", "más de un", "cuatro", "4 stands", "cantidad"],
+    },
+    {
+        "question": "¿Cómo hablo con un ejecutivo?",
+        "answer": (
+            "Puedes usar el botón de WhatsApp de esta página o dejar tus datos en el chat; "
+            "te asignaremos un ejecutivo que te contactará."
+        ),
+        "keywords": ["whatsapp", "contacto", "ejecutivo", "hablar", "teléfono", "comunicarme"],
+    },
+]
+
+# Cuenta de envío de desarrollo (la SMTP vive SOLO en n8n, AGENTS.md regla 4).
+SENDER_SEED: dict[str, Any] = {
+    "email": "expoinmobiliariayconstruccion@gmail.com",
+    "status": "activa",
+    "daily_cap": 200,
+    "n8n_credential": "smtp-emc",
+}
+
+CONSTANCIA_BODY: list[dict[str, Any]] = [
+    {
+        "id": "aviso",
+        "tipo": "texto",
+        "contenido": (
+            "Esta solicitud está sujeta a validación y confirmación por parte del "
+            "ejecutivo asignado; no constituye una venta confirmada."
+        ),
+        "locked": True,
+    },
+]
+
+CONSTANCIA_VARIABLES: list[str] = [
+    "documento.codigo", "documento.fecha_emision", "documento.validez_hasta",
+    "empresa.razon_social", "empresa.nit", "contacto.nombre", "contacto.cargo",
+    "contacto.correo", "contacto.whatsapp", "bloqueo.minutos", "bloqueo.validez_hasta",
+    "ejecutivo.nombre", "ejecutivo.cargo", "ejecutivo.whatsapp", "ejecutivo.correo",
+    "evento.nombre", "evento.fecha_larga", "remitente.razon_social",
+]
 
 USERS_SEED: list[dict[str, Any]] = [
     {"email": "admin@emc.example", "full_name": "Administrador EMC", "role": "admin"},
@@ -369,6 +448,62 @@ async def seed_companies(session: AsyncSession) -> int:
     return count
 
 
+async def seed_documents(session: AsyncSession) -> dict[str, int]:
+    """Layout EXPOINCO y plantilla de la constancia (docs/03 §6.2, Fase 2)."""
+    await upsert_by(session, Layout, "name", "expoinco", {"theme": {"pagina": "letter"}, "version": 1})
+
+    template = (await session.execute(
+        select(Template).where(Template.kind == "constancia", Template.is_default.is_(True))
+    )).scalars().first()
+    if template is None:
+        template = Template(
+            kind="constancia",
+            name="Constancia de solicitud de reserva",
+            channel="pdf",
+            layout_ref="expoinco",
+            is_default=True,
+            status="activa",
+        )
+        session.add(template)
+        await session.flush()
+    if template.current_version_id is None:
+        version = TemplateVersion(
+            template_id=template.id,
+            version=1,
+            subject="Recibimos su solicitud {{ documento.codigo }} — {{ evento.nombre }}",
+            body=CONSTANCIA_BODY,
+            variables_used=CONSTANCIA_VARIABLES,
+        )
+        session.add(version)
+        await session.flush()
+        template.current_version_id = version.id
+        template.status = "activa"
+    return {"layouts": 1, "plantillas": 1}
+
+
+async def seed_faq(session: AsyncSession) -> int:
+    """Preguntas frecuentes del chat (AF-09); idempotente por pregunta."""
+    count = 0
+    for spec in FAQ_SEED:
+        await upsert_by(
+            session, FaqItem, "question", spec["question"],
+            {"answer": spec["answer"], "keywords": spec["keywords"],
+             "language": "es", "active": True},
+        )
+        count += 1
+    return count
+
+
+async def seed_senders(session: AsyncSession) -> int:
+    """Cuenta de envío (la credencial SMTP vive solo en n8n)."""
+    await upsert_by(
+        session, SenderAccount, "email", SENDER_SEED["email"],
+        {"status": SENDER_SEED["status"], "daily_cap": SENDER_SEED["daily_cap"],
+         "n8n_credential": SENDER_SEED["n8n_credential"]},
+    )
+    return 1
+
+
 async def run_all() -> dict[str, int]:
     """Ejecuta todas las semillas en una sola transacción. Idempotente."""
     async with session_scope() as session:
@@ -381,9 +516,12 @@ async def run_all() -> dict[str, int]:
             "ajustes": await seed_settings(session),
             "usuarios": await seed_users(session),
             "empresas_ejemplo": await seed_companies(session),
+            "preguntas_frecuentes": await seed_faq(session),
+            "cuentas_envio": await seed_senders(session),
         }
         await seed_event(session)
         summary["eventos"] = 1
+        summary.update(await seed_documents(session))
     return summary
 
 

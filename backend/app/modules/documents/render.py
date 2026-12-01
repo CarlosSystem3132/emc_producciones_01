@@ -9,11 +9,13 @@ rediseña los layouts (AGENTS.md regla 11).
 import io
 import pathlib
 from datetime import date
+from typing import Any
 
 from app.core.errors import AppError
 
 # `templates/layouts/expoinco/` vive en la raíz del repositorio (docs/07 §2).
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
+# Este archivo está en backend/app/modules/documents/: la raíz es 4 niveles arriba.
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[4]
 LAYOUT_DIR = REPO_ROOT / "templates" / "layouts" / "expoinco"
 
 MESES = (
@@ -55,14 +57,14 @@ class DocumentOverflow(Exception):
     """El cuerpo no cabe en una hoja: el documento se rechaza, no se recorta."""
 
 
-def _build_fetcher():
+def _build_fetcher() -> Any:
     """WeasyPrint solo lee archivos DENTRO del directorio del layout (sin red)."""
     import weasyprint.urls
 
     base = LAYOUT_DIR.resolve().as_uri()
 
     class SafeFetcher(weasyprint.urls.URLFetcher):
-        def fetch(self, url, headers=None):  # type: ignore[no-untyped-def]
+        def fetch(self, url: str, headers: dict[str, str] | None = None) -> Any:
             if not url.startswith(base + "/") or ".." in url:
                 raise ValueError(f"Recurso bloqueado: {url}")
             return super().fetch(url, headers)
@@ -79,7 +81,7 @@ def _free_margin_px(document) -> float:  # type: ignore[no-untyped-def]
     main = next(b for b in boxes_list if getattr(b, "element_tag", "") == "main")
     lines = [b for b in main.descendants() if isinstance(b, boxes.TextBox)]
     end = max((b.position_y + b.height for b in lines), default=main.position_y)
-    return footer.position_y - end
+    return float(footer.position_y - end)
 
 
 def render_document(template_name: str, context: dict, page: str = "letter") -> bytes:
@@ -102,4 +104,5 @@ def render_document(template_name: str, context: dict, page: str = "letter") -> 
             422, "document_overflow", "Documento demasiado largo",
             f"El contenido excede la hoja en {abs(free):.0f} px; recorta el texto.",
         )
-    return document.write_pdf()
+    pdf: bytes = document.write_pdf()
+    return pdf

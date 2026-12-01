@@ -1,0 +1,69 @@
+{
+  "name": "health_check",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/5 8-19 * * 1-6"
+            }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0031-4000-8000-000000000031",
+      "name": "Cada 5 min (ventana)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-260, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $vars.EMC_API_URL }}/v1/internal/health",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Key",
+              "value": "={{ $vars.EMC_INTERNAL_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 90000,
+          "retry": {
+            "retry": {
+              "maxTries": 3,
+              "waitBetween": 30000
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-0032-4000-8000-000000000032",
+      "name": "Consultar salud",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-40, 0]
+    }
+  ],
+  "connections": {
+    "Cada 5 min (ventana)": {
+      "main": [
+        [
+          {
+            "node": "Consultar salud",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionTimeout": 300,
+    "timezone": "America/La_Paz"
+  },
+  "active": false
+}

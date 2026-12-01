@@ -247,6 +247,41 @@ async def release_expired_holds(session: AsyncSession) -> int:
     return len(stands)
 
 
+async def alert_expiring_holds(
+    session: AsyncSession, lead_id: uuid.UUID, stand_ids: list[uuid.UUID]
+) -> int:
+    """Alerta «Stand por expirar» al ejecutivo (AF-02, `holds_timer`).
+
+    Solo si el bloqueo sigue vigente; deduplicada por `dedup_key` para que dos
+    ejecuciones concurrentes creen una sola alerta por stand.
+    """
+    lead = await session.get(Lead, lead_id)
+    if lead is None or lead.executive_id is None:
+        return 0
+    now = datetime.now(UTC)
+    created = 0
+    for stand_id in stand_ids:
+        stand = await session.get(Stand, stand_id)
+        if (
+            stand is None
+            or stand.status != "bloqueado_temporal"
+            or stand.held_by_lead_id != lead.id
+            or stand.hold_expires_at is None
+            or stand.hold_expires_at <= now
+        ):
+            continue
+        notification = await notify(
+            session,
+            user_id=lead.executive_id,
+            kind="bloqueo_por_expirar",
+            payload={"stand": stand.code, "lead_id": str(lead.id)},
+            dedup_key=f"por_expirar:{lead.id}:{stand.id}",
+        )
+        if notification is not None:
+            created += 1
+    return created
+
+
 async def _queue_n1(
     session: AsyncSession, stand: Stand, lead_id: uuid.UUID | None
 ) -> None:

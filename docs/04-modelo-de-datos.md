@@ -151,7 +151,8 @@ campaigns
   daily_cap, batch_size, interval_min, interval_max, window jsonb, followup_days NULL, starts_at
 
 outbound_messages
-  id PK, channel CHECK (correo|whatsapp_link), company_id FK, contact_id FK NULL, lead_id FK NULL,
+  id PK, channel CHECK (correo|whatsapp_link), company_id FK NULL (NULL en mensajes internos),
+  contact_id FK NULL, lead_id FK NULL,
   campaign_id FK NULL, document_id FK NULL,
   kind CHECK (invitacion|constancia|propuesta|contrato|nutricion|interno),
   to_address, subject, body, reply_to NULL, sender_account_id FK NULL,

@@ -3,9 +3,10 @@
 API FastAPI + PostgreSQL (SQLAlchemy 2.0 async + Alembic). Stack definitivo: `docs/09`.
 Arquitectura y estructura: `docs/02` §1.4. Modelo de datos: `docs/04`.
 
-**Estado: Fase 0 (Fundamentos) y Fase 1 (núcleo comercial) implementadas.**
-Sigue la **Fase 2 (flujo público, panel del ejecutivo y n8n base)** sin adelantar
-otras fases (`docs/09` §1).
+**Estado: Fase 0 (Fundamentos), Fase 1 (núcleo comercial) y el backend de la
+Fase 2 (flujo público, comunicación y endpoints internos) implementados.**
+Quedan de la Fase 2 los **paneles Astro** (panel del ejecutivo y administrador
+básico) y la salida a producción (`docs/09` §1). No se adelantan otras fases.
 
 ## Estructura
 
@@ -34,10 +35,16 @@ backend/
 │   │   ├── reservations/      # reservas, ventas y venta directa
 │   │   ├── imports/           # importación Excel/CSV con duplicados (AF-05)
 │   │   ├── duplicates/        # cola de duplicados (decide el administrador)
-│   │   ├── outbound/          # cola de envíos y lista de exclusión (AF-15)
-│   │   ├── notifications/     # notificaciones de panel con deduplicación
+│   │   ├── documents/         # constancia y render PDF EXPOINCO (AF-07)
+│   │   ├── public/            # /v1/public/*: plano, solicitudes AF-01, WhatsApp AF-03
+│   │   ├── chat/              # chat de atención (AF-09: FAQ + degradación)
+│   │   ├── faq/               # preguntas frecuentes y conversaciones (admin)
+│   │   ├── announcements/     # comunicados (admin publica, ejecutivo lee)
+│   │   ├── executive/         # inicio del panel del ejecutivo
+│   │   ├── outbound/          # cola de envíos, exclusión y despacho (AF-06/15)
+│   │   ├── notifications/     # notificaciones de panel (AF-12/16)
 │   │   ├── audit/             # auditoría (solo lectura para el administrador)
-│   │   ├── health/            # /health (sin base) y /ready (con base)
+│   │   ├── health/            # /health, /ready y /health/automation
 │   │   └── internal/          # /v1/internal/* para n8n (X-Internal-Key)
 │   └── seeds/seed.py          # semillas idempotentes
 └── tests/                     # pruebas funcionales contra PostgreSQL real
@@ -100,9 +107,11 @@ Con Docker: definir `TEST_DATABASE_URL` hacia un PostgreSQL 16 con contrib. Sin 
 
 Las pruebas levantan PostgreSQL embebido en `.pgdata-test/`, vacían el esquema,
 aplican las migraciones, siembran datos y ejecutan los flujos completos por HTTP
-(sin red: transporte ASGI). 68 pruebas funcionales: Fase 0 (autenticación, salud,
-interna, semillas) y Fase 1 (bloqueo atómico, permisos entre ejecutivos,
-importación, inventario, ventas, precios y auditoría).
+(sin red: transporte ASGI). 92 pruebas funcionales: Fase 0 (autenticación, salud,
+interna, semillas), Fase 1 (bloqueo atómico, permisos entre ejecutivos,
+importación, inventario, ventas, precios y auditoría) y Fase 2 (solicitud pública
+con bloqueo y constancia PDF, WhatsApp, chat FAQ, comunicados, notificaciones,
+despacho de la cola y endpoints internos).
 
 ## Endpoints de la Fase 0
 
@@ -141,7 +150,22 @@ toda.
 
 Errores: `application/problem+json` con `code` estable
 (`invalid_credentials`, `account_locked`, `account_inactive`, `token_invalid`,
-`token_reused`, `forbidden`, `not_found`, `validation_error`, `internal_key_invalid`).
+`token_reused`, `forbidden`, `not_found`, `validation_error`, `internal_key_invalid`,
+`stand_conflict`, `rate_limited`, `turnstile_invalid`, `claim_invalid`,
+`document_overflow`).
+
+## Endpoints de la Fase 2 (flujo público y panel)
+
+| Grupo | Rutas |
+|---|---|
+| Plano y datos | `GET /v1/public/stands` (ETag + caché 5 s), `/packages`, `/event` |
+| Solicitud | `POST /v1/public/requests` (AF-01: Turnstile, honeypot, límite de tasa por IP y correo, `Idempotency-Key`, bloqueo atómico, constancia y correos en cola); `GET /v1/public/requests/{code}/constancia?token=` (URL firmada 24 h) |
+| WhatsApp | `POST /v1/public/whatsapp-leads` (AF-03: lead + asignación + enlace `wa.me`) |
+| Chat | `POST /v1/public/chat` (AF-09 capa 1: FAQ en español; sin coincidencia → respuesta fija y `accion_ui=abrir_formulario`), `POST /v1/public/chat/lead` (vincula la conversación al lead) |
+| FAQ y chat (admin) | `GET/POST/PATCH/DELETE /v1/admin/faq`, `POST /v1/admin/faq/test`; `GET /v1/admin/conversations` (+`/{id}` con transcripción) |
+| Comunicados | `GET/POST/PATCH /v1/admin/announcements`, `POST /{id}/archive`, `GET /{id}/reads`; `GET /v1/exec/announcements`, `POST /{id}/read` |
+| Panel ejecutivo | `GET /v1/exec/home` (tarjetas, «Hoy», alertas), `GET /v1/exec/notifications`, `POST /{id}/read`, `POST /read-all` |
+| Interna (n8n) | `POST /v1/internal/holds/alert`, `/holds/expire`, `/outbound/claim`, `/outbound/{id}/result`, `GET /documents/{id}/pdf?claim_token=`, `POST /alerts/system`; `GET /v1/internal/health` (salud extendida); `GET /health/automation` (latido para cron-job.org) |
 
 ## Variables de entorno
 
@@ -202,11 +226,58 @@ Los secretos viven SOLO en variables de entorno (AGENTS.md regla 9).
    corrida sea determinista (el PostgreSQL embebido se reutiliza).
 8. **`python-multipart`:** nueva dependencia de ejecución (carga de archivos de importación).
 
-## Próxima fase (Fase 2 — flujo público, panel del ejecutivo y n8n base)
+## Decisiones de la Fase 2
 
-Plano conectado, formulario y bloqueo (`/v1/public/*` con Turnstile y límite de tasa),
-constancia PDF, flujo WhatsApp, avisos, panel del ejecutivo, panel administrador básico,
-chat con preguntas frecuentes; endpoints internos restantes y workflows `holds_timer`,
-`holds_sweep`, `dispatch_outbound`, `health_check`, `error_notify`. Criterio de salida:
-salida a producción; un cliente de prueba completa el flujo y recibe el correo enviado
-por n8n; bloqueo liberado sin intervención aunque n8n estuviera detenido.
+1. **Corrección (render):** `documents/render.py` resolvía mal la raíz del
+   repositorio y no encontraba `templates/layouts/expoinco/`; ahora apunta a la
+   raíz correcta y la constancia se renderiza de punta a punta en las pruebas.
+2. **Corrección (dependencias):** `requirements.txt` no incluía `jinja2`,
+   `weasyprint` ni `segno`, que el módulo de documentos importa (el Dockerfile ya
+   instalaba Pango/Cairo). Añadidas.
+3. **Corrección (asignación):** el desempate de `pick_executive` comparaba
+   `datetime.min` sin zona con marcas timezone-aware y fallaba con ejecutivos
+   sin leads; ahora usa UTC.
+4. **Corrección (contacto):** en AF-01 los datos del formulario ACTUALIZAN el
+   contacto encontrado por correo/teléfono/nombre (antes solo se rellenaban
+   campos vacíos y el correo de la constancia podía ir al dato antiguo).
+5. **Idempotencia de `POST /requests`:** la misma `Idempotency-Key` devuelve la
+   respuesta anterior (la marca es `outbound_messages.idempotency_key =
+   solicitud:{clave}`). Dos envíos simultáneos con la misma clave no se
+   solapan: el segundo choca en el bloqueo del stand y responde 409.
+6. **Honeypot lleno:** la solicitud se descarta con 422 `invalid_request`
+   (docs/03 §1.2 no fija el comportamiento; elegido para no delatar al bot).
+7. **Límites de tasa públicos** (configurables, no son datos de negocio):
+   5 solicitudes por IP cada 10 min y 3 por correo al día; chat 20 mensajes por
+   IP cada 10 min (`chat.limits`).
+8. **Mensajes internos sin empresa:** `outbound_messages.company_id` admite
+   NULL (migración `f2a1b2c3d4e5`): los avisos, comunicados y alertas no tienen
+   empresa asociada. `docs/04` §1.4 actualizado.
+9. **Salud interna:** `GET /v1/internal/health` devuelve el contrato de
+   `docs/04` §6.6 (`db`, `n8n_heartbeat`, `backlog`, `senders`, `llm`, `backup`);
+   `llm` y `backup` se llenan con sus fases (4 y 5).
+10. **Corrección (FAQ):** el empate por palabras clave elige la coincidencia
+    con más términos, no la primera fila (una pregunta con «¿dónde…?» no debe
+    ganarle a una con «parking»).
+11. **Workflows n8n:** los JSON de `n8n/workflows/` son la versión canónica de
+    los 5 workflows de la Fase 2; al importar hay que crear las credenciales
+    (`EMC Webhook Secret`, `SMTP EMC`) y las variables `EMC_API_URL` y
+    `EMC_INTERNAL_KEY` (ver `n8n/README.md`). El nodo de correo con adjunto
+    puede requerir un ajuste de mapeo según la versión de n8n.
+12. **Aviso al ejecutivo (AF-01/AF-16):** una sola notificación de panel por
+    evento (`lead_asignado`, `stand_bloqueado`) y un correo interno de aviso;
+    no dos correos para la misma solicitud.
+
+## Próximos pasos (resto de la Fase 2)
+
+1. **Paneles Astro:** panel del ejecutivo (docs/03 §4) y panel administrador
+   básico (§3), consumiendo `/v1/exec/*` y `/v1/admin/*` (el frontend público NO
+   se reconstruye).
+2. **Salida a producción** (criterio de salida de la Fase 2, `docs/09` §1):
+   despliegue según `docs/08`, cliente de prueba recibe el correo vía n8n y el
+   bloqueo se libera solo aunque n8n esté detenido.
+3. **Aún pendiente de confirmación del dueño:** dataset `docs/data/stands-52.json`
+   y las 6 ventas directas de los stands `site_reserved`; nombre del evento
+   (sembrado según `docs/01`, el sitio muestra otro); aprobación de las
+   decisiones 1–12 de esta fase; definición del flujo «Convertir en lead» de
+   las conversaciones (docs/03 §3.18) que hoy exige datos de contacto que el
+   chat no captura — se resuelve con el dueño antes de implementarlo.

@@ -4,6 +4,9 @@ Fase 0 — Fundamentos: autenticación por rol, salud y guardia interna para n8n
 Fase 1 — Núcleo comercial: usuarios y ejecutivos, ajustes, inventario,
 empresas, oportunidades, reservas y ventas, importación, duplicados,
 asignación y auditoría (`/v1/admin/*`, `/v1/exec/*`).
+Fase 2 — Flujo público: solicitudes con bloqueo y constancia (`/v1/public/*`),
+WhatsApp, chat con preguntas frecuentes, avisos, panel del ejecutivo y
+endpoints internos para n8n.
 """
 
 from collections.abc import AsyncIterator
@@ -23,19 +26,25 @@ from app.core.errors import (
     unhandled_error_handler,
 )
 from app.core.logging import configure_logging
+from app.modules.announcements.router import admin_router as announcements_admin_router
+from app.modules.announcements.router import exec_router as announcements_exec_router
 from app.modules.assignment.router import router as assignment_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.companies.router import admin_router as companies_admin_router
 from app.modules.companies.router import exec_router as companies_exec_router
 from app.modules.duplicates.router import router as duplicates_router
+from app.modules.executive.router import router as executive_router
+from app.modules.faq.router import router as faq_router
 from app.modules.health.router import router as health_router
 from app.modules.imports.router import admin_router as imports_admin_router
 from app.modules.imports.router import exec_router as imports_exec_router
 from app.modules.internal.router import router as internal_router
 from app.modules.leads.router import admin_router as leads_admin_router
 from app.modules.leads.router import exec_router as leads_exec_router
+from app.modules.notifications.router import router as notifications_router
 from app.modules.packages.router import router as packages_router
+from app.modules.public.router import router as public_router
 from app.modules.reservations.router import admin_router as reservations_admin_router
 from app.modules.reservations.router import exec_router as reservations_exec_router
 from app.modules.settings.router import router as settings_router
@@ -109,6 +118,14 @@ def create_app() -> FastAPI:
     app.include_router(imports_exec_router)
     app.include_router(duplicates_router)
     app.include_router(audit_router)
+
+    # Rutas de la Fase 2 (flujo público y panel del ejecutivo, docs/04 §6.1 y §6.4).
+    app.include_router(public_router)
+    app.include_router(faq_router)
+    app.include_router(announcements_admin_router)
+    app.include_router(announcements_exec_router)
+    app.include_router(notifications_router)
+    app.include_router(executive_router)
 
     @app.get("/", include_in_schema=False)
     async def root() -> dict:

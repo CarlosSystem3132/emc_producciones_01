@@ -21,4 +21,7 @@ async def test_internal_con_clave_responde(client):
         "/v1/internal/health", headers={"X-Internal-Key": get_settings().internal_api_key}
     )
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
+    body = resp.json()
+    # Contrato de docs/04 §6.6 (Fase 2): salud extendida para `health_check`.
+    assert body["db"] is True
+    assert set(body) == {"db", "n8n_heartbeat", "backlog", "senders", "llm", "backup"}

@@ -24,7 +24,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
-from app.models.base import TimestampsMixin, TimestampsOnlyMixin
+from app.models.base import TimestampsMixin
 
 
 class OutboundMessage(TimestampsMixin, Base):
@@ -45,7 +45,10 @@ class OutboundMessage(TimestampsMixin, Base):
     )
 
     channel: Mapped[str] = mapped_column(String(20), nullable=False, server_default="correo")
-    company_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"))
+    # Los mensajes internos (avisos, alertas) no tienen empresa asociada.
+    company_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("companies.id", ondelete="CASCADE"), nullable=True
+    )
     contact_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("contacts.id", ondelete="SET NULL")
     )

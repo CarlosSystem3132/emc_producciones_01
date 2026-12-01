@@ -7,6 +7,81 @@ Estado y decisiones por fase: `backend/README.md`.
 
 ---
 
+## 01-dic-2026 — Fase 2 (backend): flujo público, comunicación y endpoints internos
+
+**Base:** Fase 1 validada (arriba). El último commit había dejado «la fase 2 para
+revisar y continuar»: existían la migración de tablas de comunicación, los
+modelos, el servicio de documentos y las utilidades de Turnstile/límite de tasa,
+pero faltaba toda la capa HTTP pública, el chat, los avisos y los workflows.
+
+### Qué se construyó
+
+1. **Flujo público (`/v1/public/*`, AF-01/AF-03/AF-09):** plano con ETag y caché
+   de 5 s, paquetes y evento; solicitud con Turnstile, honeypot, límite de tasa
+   por IP y correo, idempotencia por `Idempotency-Key`, empresa/contacto con
+   reglas de duplicados (sin fusionar), asignación, bloqueo atómico todo-o-nada,
+   `lead_items` con precio congelado, constancia aprobada, correos en cola
+   (confirmación con PDF + aviso al ejecutivo), notificaciones de panel y
+   webhooks `hold-created`/`outbound-ready`; descarga de la constancia por URL
+   firmada; formulario corto de WhatsApp con enlace `wa.me`; chat con preguntas
+   frecuentes (texto completo en español + palabras clave) y degradación
+   definida (`accion_ui = abrir_formulario`); alta de lead desde el chat con la
+   conversación vinculada.
+2. **Comunicados y panel del ejecutivo:** CRUD de comunicados con notificación y
+   correo interno si es prioritario, lectura por ejecutivo, notificaciones de
+   panel (listar, marcar leída, marcar todas) e inicio con tarjetas, «Hoy» y
+   alertas.
+3. **FAQ y conversaciones (admin):** CRUD de preguntas frecuentes, «Probar» y
+   transcripción de conversaciones.
+4. **Endpoints internos (docs/04 §6.6):** `holds/alert`, `holds/expire`,
+   `outbound/claim` (con `claim_token`, rechequeo de exclusión y tope diario),
+   `outbound/{id}/result` (reintentos 5/15/45 min, `fallido` al 3.º),
+   `documents/{id}/pdf` por `claim_token`, `alerts/system`, salud extendida y
+   `GET /health/automation`; cada llamada deja latido en `automation_runs`.
+5. **Semillas:** layout EXPOINCO, plantilla de la constancia con su versión,
+   6 preguntas frecuentes (respuestas derivadas de datos verificables), cuenta de
+   envío y `fecha_fin` del evento (21–23 de abril de 2027).
+6. **Workflows n8n (Fase 2):** `holds_timer`, `holds_sweep`, `dispatch_outbound`,
+   `health_check` y `error_notify` en `n8n/workflows/` (ver `n8n/README.md`).
+
+### Correcciones encontradas sobre el código existente
+
+1. **Dependencias faltantes:** `requirements.txt` no incluía `jinja2`,
+   `weasyprint` ni `segno` (el módulo de documentos los importa).
+2. **`documents/render.py`:** la raíz del repositorio se resolvía un nivel
+   menos y los layouts EXPOINCO no se encontraban.
+3. **Asignación equitativa:** el desempate comparaba `datetime.min` sin zona con
+   marcas timezone-aware (`TypeError` con ejecutivos sin leads).
+4. **Contacto del formulario (AF-01):** ahora los datos del envío actualizan el
+   contacto encontrado; antes solo se rellenaban campos vacíos y la constancia
+   podía enviarse al correo antiguo.
+
+### 24 pruebas nuevas (92 en verde, ruff y mypy limpios)
+
+AF-01 completo (incluidos 10 solicitudes simultáneas → 1 éxito y 9 × 409 sin
+huérfanos, idempotencia, honeypot, límite de tasa), constancia PDF con token
+firmado, AF-03, AF-09 (FAQ, degradación, lead desde el chat), despacho de la cola
+(claim exclusivo, resultado, reintentos, exclusión rechequeada), PDF interno por
+`claim_token`, alertas deduplicadas y latido de automatización, comunicados,
+notificaciones, inicio del ejecutivo y FAQ de administración.
+
+### Decisiones pendientes de visto bueno (ver backend/README.md §Decisiones de la Fase 2)
+
+Idempotencia vía `outbound_messages.solicitud:{clave}`; honeypot → 422
+`invalid_request`; límites de tasa públicos (5/IP/10 min, 3/correo/día);
+`outbound_messages.company_id` nullable para mensajes internos (migración
+`f2a1b2c3d4e5`); FAQ con desempate por número de palabras clave.
+
+### Pendientes / próximos pasos
+
+- **Paneles Astro** de la Fase 2 (panel del ejecutivo y administrador básico) y
+  luego la salida a producción (criterio de salida de `docs/09` §1).
+- Los pendientes del dueño ya señalados: dataset de stands, ventas `site_reserved`,
+  nombre del evento, y la definición del flujo «Convertir en lead» de las
+  conversaciones.
+
+---
+
 ## 01-dic-2026 — Fase 1 (núcleo comercial) implementada y validada
 
 **Base:** Fase 0 ya estaba implementada y validada (ver `AGENTS.md`). Se continuó

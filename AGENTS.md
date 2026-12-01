@@ -2,67 +2,73 @@
 
 ## Estado actual del proyecto
 
-El código fuente de la página web pública ya existe y fue reconstruido en Astro.
+El código fuente de la página web pública ya existe y fue reconstruido en Astro. La IA **no debe reconstruirla ni generar un nuevo diseño**.
 
-La página actual incluye:
+La página actual incluye: información del evento, plano de stands, paquetes, botón flotante de WhatsApp y estructura visual implementada.
 
-- Información del evento.
-- Plano de stands.
-- Paquetes.
-- Botón flotante de WhatsApp.
-- Estructura visual ya implementada.
+### Estado del backend (actualizado 01-dic-2026)
 
-Por lo tanto, la IA **no debe reconstruir la página web ni generar un nuevo diseño**.
+La **Fase 0 (Fundamentos)** está implementada y validada en `backend/`:
 
-La IA debe:
+- API FastAPI + n8n + migraciones Alembic + Docker Compose + CI (ruff, mypy, migraciones, pytest, pip-audit, npm audit).
+- Esquema inicial (identidad, inventario y comercial base) con extensiones `citext`, `pg_trgm` y `unaccent`.
+- Autenticación y roles: login, refresh rotativo (cookie httpOnly), logout, `/me` y cambio de contraseña; Argon2id + JWT; bloqueo tras intentos fallidos.
+- Semillas idempotentes (`python -m app.seeds.seed`): 52 stands desde `docs/data/stands-52.json` (archivo del repositorio), paquetes, rubros, ajustes, usuarios y 5 empresas de ejemplo (detalles y credenciales de desarrollo en `backend/README.md`).
+- 17 pruebas funcionales en verde contra PostgreSQL real.
 
-- Analizar el código fuente Astro existente.
-- Identificar páginas, componentes, layouts, rutas, estilos y librerías.
-- Reutilizar la estructura, diseño y componentes existentes.
-- Agregar únicamente los módulos faltantes.
-- Integrar autenticación, base de datos, panel, formularios, reservas y agentes.
-- Proponer cambios antes de modificar archivos importantes.
-- Mantener la compatibilidad con el diseño actual.
+La IA continúa con la **Fase 1 (núcleo comercial)** sin adelantar otras fases (`docs/09-plan-de-desarrollo.md` §1). La Fase 1 incluye la migración de ajuste que alinea el esquema con `docs/04-modelo-de-datos.md`.
 
 ## Qué se construye
 
-Plataforma para vender los 52 stands de la Expo EMC El Alto 2027 (evento planificado para el 21, 22 y 23 de abril de 2027; ver P20). Sitio público Astro ya existente conectado a una API FastAPI con PostgreSQL; tres paneles (administrador, ejecutivo, Presidencia de solo lectura); inventario con bloqueo temporal; CRM; documentos PDF; correo; agentes de IA acotados. El administrador es la única autoridad sobre datos de negocio.
+Plataforma para vender los 52 stands de la Expo EMC El Alto 2027 (21, 22 y 23 de abril de 2027): sitio público Astro conectado a una API FastAPI con PostgreSQL; tres paneles (administrador, ejecutivo, Presidencia de solo lectura); inventario con bloqueo temporal; CRM; documentos PDF; correo y tareas programadas con **n8n**; agentes de IA acotados. El administrador es la única autoridad sobre datos de negocio.
+
+Despliegue: sitio y paneles en Hostinger, API en Render, base en Neon, n8n en Northflank, archivos en Cloudflare R2 (`docs/08-entornos-y-despliegue.md`).
+
+## Qué debe hacer la IA
+
+- Analizar el código Astro existente: páginas, componentes, layouts, rutas, estilos y librerías.
+- Reutilizar estructura, diseño y componentes; agregar únicamente los módulos faltantes.
+- Integrar autenticación, base de datos, paneles, formularios, reservas, n8n y agentes.
+- Proponer los cambios antes de modificar archivos importantes y mantener la compatibilidad con el diseño actual.
 
 ## Orden de lectura obligatorio
 
-1. `docs/06-registro-de-decisiones.md` (qué está decidido, qué se recortó, qué es solo propuesta).
-2. `docs/01-documento-maestro.md` (alcance, reglas, plan por fases, pendientes en §15).
-3. `docs/02` (modelo y API), `docs/03` (pantallas), `docs/04` (flujos por rol), `docs/05` (automatizaciones). Lee solo los apartados de la tarea, pero 02 §3, §4.8, §5 y §8 se leen siempre.
+1. `AGENTS.md`.
+2. `docs/01-objetivos-y-alcances.md` (alcance y datos de negocio) y `docs/09-plan-de-desarrollo.md` (stack y fases).
+3. Según la tarea: `docs/02` (arquitectura), `docs/03` (pantallas), `docs/04` (modelo y API), `docs/05` (flujos por rol), `docs/06` (automatización y n8n), `docs/07` (plantillas), `docs/08` (entornos).
+
+Se leen solo los apartados de la tarea, pero siempre: `02` §1 y §3, `04` §1.8, §2, §5 y §6.6, y `06` §0.
 
 ## Reglas innegociables
 
-1. **No inventes datos de negocio.** Precios, textos legales, zonas y plazos salen de los documentos. Si falta algo, está en `01` §15 o se pregunta antes de codificar.
-2. **Lo recortado no se implementa** (`06` §2, R1–R9). **Las propuestas M-xx tampoco** hasta que pasen a Confirmada.
+1. **No inventes datos de negocio.** Precios, textos legales, zonas y plazos salen de los documentos o de Configuración. Si falta algo, pregunta antes de codificar.
+2. **Lo excluido no se implementa** (`docs/01` §4).
 3. **La IA propone, el backend decide.** Ninguna regla crítica (estado de stand, precio, permiso, envío) depende de la salida de un LLM.
-4. **Intocables:** bloqueo atómico, auditoría, permisos entre ejecutivos, lista de exclusión, respaldos.
-5. **Precio:** el paquete reemplaza el precio del stand; nunca se suman (`02` §4.8).
-6. **Contratos:** nunca se envían sin aprobación humana. Los datos de clientes reales no van a LLM gratuitos.
-7. **Toda transición de estado de stand** escribe `stand_events` y `audit_log` en la misma transacción.
-8. **Secretos solo en variables de entorno**; nunca en el código, los logs ni los prompts.
-9. **Textos de interfaz con claves de traducción** (P15). Idioma de la interfaz: español.
-10. **Los PDF usan el diseño EXPOINCO** (`docs/08`, `templates/layouts/expoinco/`); no se rediseña sin aprobación.
-11. **Una fase a la vez** (`01` §10). No adelantes alcance de otra fase.
+4. **n8n orquesta, la API decide.** No hay workers, colas ni tareas en segundo plano dentro de la API; la cola de envíos es `outbound_messages`. La API nunca abre conexiones SMTP: el correo sale solo por n8n, y las credenciales SMTP viven solo en n8n. n8n no se conecta a la base de la aplicación; solo llama a `/v1/internal/*` (`docs/04` §6.6). Los routers de `internal/` son delgados y no duplican lógica.
+5. **Intocables:** bloqueo atómico, auditoría, permisos entre ejecutivos, lista de exclusión, respaldos.
+6. **Precio:** el paquete incluye sus stands y reemplaza su precio; nunca se suman (`docs/04` §1.8).
+7. **Contratos:** nunca se envían sin aprobación humana. Los datos de clientes reales no van a LLM gratuitos.
+8. **Toda transición de estado de stand** escribe `stand_events` y `audit_log` en la misma transacción.
+9. **Secretos solo en variables de entorno**; nunca en el código, los logs ni los prompts.
+10. **Textos de interfaz con claves de traducción.** Idioma de la interfaz: español.
+11. **Los PDF usan el diseño EXPOINCO** (`docs/07`, `templates/layouts/expoinco/`); no se rediseña sin aprobación.
+12. **Una fase a la vez.** No adelantes alcance de otra fase.
 
 ## Forma de trabajo con el dueño
 
 - Entrega **archivos completos y corregidos**, no parches parciales.
-- Valida antes de entregar: las pruebas funcionales de la tarea.
+- Valida antes de entregar con las pruebas funcionales de la tarea.
 - Comunica en términos técnicos y concretos. Si algo del documento es ambiguo o contradictorio, detente y pregunta; no lo resuelvas por tu cuenta.
-- Si una decisión cambia el comportamiento, actualiza el documento afectado y `06` en la misma entrega.
+- Si una decisión cambia el comportamiento, actualiza el documento afectado (y `docs/06` si toca automatizaciones) en la misma entrega.
 
 ## Definición de terminado (cada tarea)
 
-- [ ] Código importable, Limpio, sin duplicaciones de funsiones.
-- Validado y documentado
+- [ ] Código importable, limpio y sin funciones duplicadas.
+- [ ] Pruebas funcionales de la tarea en verde.
+- [ ] Documentación actualizada.
 
+## Reglas de código y estructura (innegociables)
 
-## REGLAS DE CODIGO Y ESTRUCTURA ESTRICTAS INNEGOCIABLE
-
-- DESARROLLAR SIEMPRE CON ESTRUCTURA DEFINIDA Y CLARA
-- NUNCA DESARROLLAR CODIGO DUPLICADO, REDUNDANTE NI INNECESARIO.
-- MANTENER SIEMPRE CODIGO LIMPIO, CENTRALIZA LAS FUNSIONES SI SON REUTILIZABLES.
+- Desarrollar siempre con estructura definida y clara.
+- Nunca desarrollar código duplicado, redundante ni innecesario.
+- Mantener el código limpio; centralizar las funciones reutilizables.

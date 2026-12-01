@@ -5,6 +5,11 @@ __pycache__/
 .venv/
 venv/
 env/
+*.egg-info/
+
+# PostgreSQL local embebido (pruebas sin Docker)
+backend/.pgdata-test/
+backend/.pg-build/
 
 # Entorno y secretos
 .env

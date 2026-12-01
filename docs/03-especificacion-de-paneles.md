@@ -1,9 +1,10 @@
-# Especificación de Paneles y Sitio Público
+# Especificación de paneles y sitio público
+
 ## Plataforma Comercial EMC Expo El Alto 2027
 
-Versión 1.1 · 29 de noviembre de 2026 · Complementa a `01-documento-maestro.md` y `02-arquitectura-y-modelo-de-datos.md`
+Versión 1.3 · 1 de diciembre de 2026 · Flujos: `05`. Datos y API: `04`. Plantillas: `07`.
 
-**Convenciones de lectura:** `*` = obligatorio. «Confirma» = abre un diálogo de confirmación. Todos los textos de interfaz se escriben en español con claves de traducción. Los valores por defecto marcados como «propuesta» pueden cambiarse en Configuración.
+**Convenciones:** `*` = obligatorio. «Confirma» = abre un diálogo de confirmación. Textos de interfaz en español con claves de traducción. Los valores por defecto se cambian en Configuración (§3.21).
 
 ---
 
@@ -14,110 +15,98 @@ Versión 1.1 · 29 de noviembre de 2026 · Complementa a `01-documento-maestro.m
 | Estado | Color | Significado |
 |---|---|---|
 | Disponible | Verde | Libre; se puede seleccionar |
-| Bloqueado temporal | Ámbar | Retenido por una solicitud; muestra cuenta regresiva a quien tenga permiso |
-| Reservado | Azul | Un ejecutivo lo reservó; sin plazo automático |
+| Bloqueado temporal | Ámbar | Retenido por una solicitud; cuenta regresiva para quien tenga permiso |
+| Reservado | Azul | Reservado por un ejecutivo; sin plazo automático |
 | Vendido | Rojo | Venta registrada |
-| Inhabilitado (`enabled = false`) | Gris | Fuera de venta; solo visible para administrador |
+| Inhabilitado (`enabled = false`) | Gris | Fuera de venta; solo visible para el administrador |
 
 ### 0.2 Estructura de los paneles
 
 | Elemento | Función |
 |---|---|
-| Barra superior | Logo, nombre de la sección, búsqueda global (empresa, contacto, código de lead), campana de notificaciones, menú de usuario |
+| Barra superior | Logo, sección, búsqueda global (empresa, contacto, código de lead), campana, menú de usuario |
 | Menú lateral | Módulos según rol; se colapsa en móvil |
-| Campana | Lista las últimas notificaciones; botón «Marcar todas como leídas»; clic en una abre el recurso |
+| Campana | Últimas notificaciones; «Marcar todas como leídas»; clic abre el recurso |
 | Menú de usuario | «Mi perfil», «Cambiar contraseña», «Cerrar sesión» |
-| Banner de comunicados | Muestra comunicados vigentes de prioridad alta hasta que se lean |
-| Tablas | Paginación por cursor, filtros guardables, orden por columna, exportar a CSV donde se indique |
-| Formularios | Validación en cliente y servidor, mensajes junto al campo, botón de guardar deshabilitado mientras se envía |
-| Acciones destructivas | Siempre con confirmación y motivo cuando afectan estados o ventas |
+| Banner de comunicados | Comunicados vigentes de prioridad alta hasta que se lean |
+| Tablas | Paginación por cursor, filtros guardables, orden por columna, exportar CSV donde se indique |
+| Formularios | Validación en cliente y servidor, mensajes junto al campo, guardar deshabilitado mientras se envía |
+| Acciones destructivas | Siempre con confirmación y motivo si afectan estados o ventas |
 | Historial | Cada ficha tiene pestaña «Historial» alimentada por `audit_log` |
 
-### 0.3 Mensajes y errores
-
-Los errores de negocio (por ejemplo «El stand ya no está disponible») se muestran en un aviso claro con una acción sugerida. Nunca se muestran errores técnicos al usuario público.
+Los errores de negocio (por ejemplo «El stand ya no está disponible») se muestran con una acción sugerida; nunca se muestran errores técnicos al usuario público.
 
 ---
 
-## 1. Sitio público (cliente potencial)
+## 1. Sitio público
 
 ### 1.1 Plano interactivo
 
 | Elemento | Función |
 |---|---|
-| Plano | Componente interactivo existente; cada stand toma el color de su estado; se actualiza cada 10–15 s |
-| Filtros | Zona (Este, Oeste, Norte, Sur), tipo (interior, exterior), solo disponibles |
+| Plano | Componente existente; cada stand toma el color de su estado; se actualiza cada 10–15 s |
+| Filtros | Zona, tipo (interior, exterior), solo disponibles |
 | Leyenda | Colores de estado |
-| Panel de detalle del stand | Código, zona, tipo, dimensiones (3×3 m, 9 m²), precio del stand, beneficios estándar, estado |
-| Botón «Seleccionar stand» | Agrega el stand a la selección (máximo configurable, propuesta 3); deshabilitado si no está disponible |
-| Botón «Quitar» | Saca el stand de la selección |
-| Bandeja de selección | Lista de stands elegidos con su opción de compra; total referencial (precio aplicado: el del paquete o el del stand, sin sumarlos) |
-| Botón «Ver paquetes» | Muestra Oro, Platino y Diamante con precio y beneficios |
-| Opción de compra (por stand) | Radio: «Solo stand (beneficios estándar)» o uno de los paquetes aplicables al tipo de stand. El paquete incluye el stand y reemplaza su precio; no es obligatorio |
-| Botón «Reservar este stand» | Abre el formulario de solicitud con los stands y paquetes elegidos |
+| Detalle del stand | Código, zona, tipo, dimensiones (3×3 m, 9 m²), precio, beneficios estándar, estado |
+| «Seleccionar stand» / «Quitar» | Agrega o saca el stand de la selección (máximo 4); deshabilitado si no está disponible |
+| Bandeja de selección | Stands elegidos con su opción de compra y total referencial (precio aplicado: el del paquete o el del stand, sin sumarlos) |
+| «Ver paquetes» | Oro (1 stand), Platino (2) y Diamante (4) con precio y beneficios |
+| Opción de compra | «Solo stand (beneficios estándar)» o un paquete aplicable al tipo de stand. Elegir un paquete exige seleccionar los `stands_count` stands del paquete, del mismo tipo y zona |
+| «Reservar» | Abre el formulario con los stands y paquetes elegidos |
 
 Si un stand cambia de estado mientras el cliente lo mira, el plano lo actualiza y, si estaba en su selección, avisa «Este stand ya no está disponible» y lo quita.
 
-### 1.2 Formulario de solicitud de reserva
+### 1.2 Formulario de solicitud
 
-| Campo | Tipo | Oblig. | Validación y descripción |
+| Campo | Tipo | Oblig. | Validación |
 |---|---|---|---|
 | Razón social | Texto | * | 2–150 caracteres |
-| NIT | Texto | — | Opcional en el formulario (P5) |
-| Rubro | Selección | * | Lista de rubros activos; incluye «Otro» |
+| NIT | Texto | — | |
+| Rubro | Selección | * | Rubros activos; incluye «Otro» |
 | País | Selección | * | Bolivia, Perú, Brasil, Argentina, Otro |
-| Departamento o región | Selección/Texto | * | Los 9 departamentos si el país es Bolivia |
+| Departamento o región | Selección/Texto | * | Los 9 departamentos si es Bolivia |
 | Ciudad | Texto | * | |
 | Nombre del contacto | Texto | * | |
 | Cargo | Texto | * | |
-| Correo | Correo | * | Formato válido; se normaliza a minúsculas |
-| WhatsApp | Teléfono con prefijo de país | * | Formato E.164 con `phonenumbers` |
+| Correo | Correo | * | Formato válido; minúsculas |
+| WhatsApp | Teléfono con prefijo | * | E.164 con `phonenumbers` |
 | Teléfono | Teléfono | — | |
-| Stands seleccionados | Solo lectura | * | Con la opción de compra de cada stand |
+| Stands seleccionados | Solo lectura | * | Con la opción de compra de cada uno |
 | Comentarios | Texto largo | — | Hasta 500 caracteres |
-| Aceptación de tratamiento de datos | Casilla | * | Enlace al texto legal |
+| Tratamiento de datos | Casilla | * | Enlace al texto legal |
 | Turnstile | Control | * | Antibots |
-| Campo trampa (honeypot) | Oculto | — | Si se llena, se descarta |
+| Honeypot | Oculto | — | Si se llena, se descarta |
 
-| Botón | Acción |
-|---|---|
-| «Enviar solicitud» | Llama a `POST /v1/public/requests`; si el bloqueo es exitoso muestra la pantalla de confirmación |
-| «Volver al plano» | Regresa sin enviar |
+Botones: «Enviar solicitud» (`POST /v1/public/requests`; si el bloqueo es exitoso muestra la confirmación) y «Volver al plano».
+Errores: 409 «Uno de los stands ya no está disponible» (vuelve al plano con el stand marcado); 429 «Demasiados intentos, vuelve a intentar en unos minutos»; validación por campo.
 
-**Errores:** 409 «Uno de los stands ya no está disponible» (devuelve al plano con el stand marcado); 429 «Demasiados intentos, vuelve a intentar en unos minutos»; validación por campo.
-
-### 1.3 Pantalla de confirmación
+### 1.3 Confirmación
 
 | Elemento | Función |
 |---|---|
-| Código de solicitud | Referencia del lead (por ejemplo EMC-00123) |
+| Código de solicitud | Referencia del lead (EMC-00123) |
 | Cuenta regresiva | Tiempo restante del bloqueo (30:00) |
-| Datos del ejecutivo | Nombre, cargo, WhatsApp y correo del ejecutivo asignado |
-| Botón «Descargar constancia (PDF)» | Descarga la constancia de solicitud |
-| Botón «Escribir a mi ejecutivo por WhatsApp» | Abre `wa.me` con mensaje prellenado y código |
+| Datos del ejecutivo | Nombre, cargo, WhatsApp y correo |
+| «Descargar constancia (PDF)» | Descarga la constancia |
+| «Escribir a mi ejecutivo por WhatsApp» | Abre `wa.me` con mensaje prellenado y código |
 | Aviso | «Enviamos un correo con el detalle. Esta solicitud está sujeta a validación y no constituye una venta confirmada.» |
 
 ### 1.4 Botón flotante de WhatsApp
 
-| Elemento | Función |
-|---|---|
-| Botón flotante | Abre el formulario corto |
-| Formulario corto | Razón social*, nombre del contacto*, cargo*, correo*, WhatsApp*, país*, ciudad*, rubro*, mensaje de consulta*, aceptación de datos*, Turnstile |
-| Botón «Continuar a WhatsApp» | Registra el lead, asigna ejecutivo y redirige a `wa.me/<número del ejecutivo>?text=...` |
-| Botón de respaldo «Abrir WhatsApp» | Aparece si el navegador bloquea la apertura automática |
+Botón flotante → formulario corto: razón social*, nombre del contacto*, cargo*, correo*, WhatsApp*, país*, ciudad*, rubro*, mensaje de consulta*, aceptación de datos*, Turnstile. «Continuar a WhatsApp» registra el lead, asigna ejecutivo y redirige a `wa.me/<número del ejecutivo>?text=...`. «Abrir WhatsApp» aparece si el navegador bloquea la apertura automática.
 
 ### 1.5 Chat flotante
 
 | Elemento | Función |
 |---|---|
 | Burbuja | Abre y minimiza el chat |
-| Mensaje de bienvenida | Indica que es un asistente virtual y que un ejecutivo puede continuar |
-| Caja de texto y «Enviar» | Envía el mensaje (máximo 500 caracteres) |
+| Bienvenida | Indica que es un asistente virtual y que un ejecutivo puede continuar |
+| Caja de texto y «Enviar» | Máximo 500 caracteres |
 | Sugerencias rápidas | «Precios», «Paquetes», «Ver plano», «Hablar con un ejecutivo» |
-| Indicador «escribiendo…» | Mientras responde |
-| Botón «Dejar mis datos» | Abre el formulario corto dentro del chat |
-| Botón «Reservar» (acción de interfaz) | Lleva al plano o abre el formulario con datos precargados |
-| Botón «Nueva conversación» | Borra la sesión local |
+| «escribiendo…» | Mientras responde |
+| «Dejar mis datos» | Abre el formulario corto dentro del chat |
+| «Reservar» | Lleva al plano o abre el formulario con datos precargados |
+| «Nueva conversación» | Borra la sesión local |
 | Aviso | «Respuestas automáticas; la información final la confirma un ejecutivo» |
 
 ---
@@ -126,122 +115,82 @@ Si un stand cambia de estado mientras el cliente lo mira, el plano lo actualiza 
 
 | Pantalla | Campos y botones |
 |---|---|
-| Iniciar sesión | Correo*, Contraseña* (con mostrar/ocultar), botón «Ingresar», enlace «¿Olvidaste tu contraseña?». Tras 5 intentos fallidos la cuenta se bloquea 15 minutos (propuesta) |
-| Recuperar contraseña | Correo*, botón «Enviar enlace»; mensaje neutro tanto si existe como si no |
-| Restablecer contraseña | Nueva contraseña*, Confirmar*, botón «Guardar»; reglas de complejidad visibles |
-| Cambio obligatorio | Se muestra en el primer ingreso: Contraseña actual*, Nueva*, Confirmar* |
+| Iniciar sesión | Correo*, contraseña* (mostrar/ocultar), «Ingresar», «¿Olvidaste tu contraseña?». Tras 5 intentos fallidos, bloqueo de 15 minutos |
+| Recuperar contraseña | Correo*, «Enviar enlace»; mensaje neutro exista o no |
+| Restablecer contraseña | Nueva*, confirmar*, «Guardar»; reglas de complejidad visibles |
+| Cambio obligatorio | En el primer ingreso: actual*, nueva*, confirmar* |
 
 ---
 
 ## 3. Panel del Administrador
 
-Menú lateral: Inicio · Alertas y aprobaciones · Empresas · Importar · Duplicados · Prospección · Oportunidades · Ejecutivos · Asignación · Plano e inventario · Paquetes · Reservas y ventas · Plantillas · Documentos · Campañas · Agentes de IA · Metas y resumen · Chat y FAQ · Comunicados · Reportes · Configuración · Auditoría.
+Menú: Inicio · Alertas y aprobaciones · Empresas · Importar · Duplicados · Prospección · Oportunidades · Ejecutivos · Asignación · Plano e inventario · Paquetes · Reservas y ventas · Plantillas · Documentos · Campañas · Agentes de IA · Metas y resumen · Chat y FAQ · Comunicados · Reportes · Configuración · Auditoría.
 
-### 3.1 Inicio (dashboard)
+### 3.1 Inicio
 
 | Elemento | Función |
 |---|---|
-| Tarjeta Ocupación | % y cantidad por estado (disponible, bloqueado, reservado, vendido), sobre 52; clic abre Plano e inventario |
-| Tarjeta Avance de meta | Reservado + vendido frente a 52 |
-| Tarjeta Ventas | Monto total vendido y anticipos registrados |
+| Ocupación | % y cantidad por estado sobre 52; clic abre Plano e inventario |
+| Avance de meta | Reservado + vendido frente a 52 |
+| Ventas | Monto vendido y anticipos |
 | Embudo | Leads por etapa |
 | Leads nuevos | Hoy y esta semana; sin primer contacto |
-| Carga por ejecutivo | Oportunidades abiertas por ejecutivo (barra) |
-| Ocupación por zona y tipo | Gráfico |
-| Leads por rubro y por país | Gráficos |
-| Alertas | Resumen con contador; clic abre la bandeja |
-| Filtro de fechas | Rango; afecta a las tarjetas de períodos |
-| Botón «Exportar resumen» | CSV |
+| Carga por ejecutivo | Oportunidades abiertas por ejecutivo |
+| Gráficos | Ocupación por zona y tipo; leads por rubro y por país |
+| Alertas | Resumen con contador; abre la bandeja |
+| Filtro de fechas | Rango para las tarjetas de períodos |
+| «Exportar resumen» | CSV |
 
 ### 3.2 Alertas y aprobaciones
-
-Bandeja única con pestañas. Cada fila tiene fecha, tipo, resumen y acciones.
 
 | Pestaña | Contenido | Acciones |
 |---|---|---|
 | Stands por expirar | Bloqueos que vencen en menos de 10 minutos | «Abrir lead», «Contactar ejecutivo» |
-| Sin seguimiento | Leads nuevos sin primer contacto tras X horas, o sin actividad por más de 7 días (propuesta) | «Abrir», «Reasignar», «Enviar recordatorio» |
-| Reservas inactivas | Stands reservados sin actividad por más de 7 días (propuesta) | «Abrir», «Liberar», «Posponer 3 días» |
+| Sin seguimiento | Leads sin primer contacto tras 4 horas laborales o sin actividad por más de 7 días | «Abrir», «Reasignar», «Enviar recordatorio» |
+| Reservas inactivas | Reservados sin actividad por más de 7 días | «Abrir», «Liberar», «Posponer 3 días» |
 | Documentos en revisión | Propuestas y contratos pendientes | «Revisar», «Aprobar», «Rechazar» |
 | Duplicados | Cola de posibles duplicados | «Resolver» |
 | Prospección | Sugerencias pendientes | «Revisar» |
-| Descuentos | Solicitudes de descuento sobre el tope | «Aprobar», «Rechazar», «Contraoferta» |
-| Sistema | Campaña pausada por fallos, proveedor de IA agotado, worker detenido, cuenta de envío con error | «Ver detalle» |
+| Descuentos | Solicitudes sobre el tope | «Aprobar», «Rechazar», «Contraoferta» |
+| Sistema | Campaña pausada, proveedor de IA agotado, n8n detenido, cuenta de envío con error, respaldo antiguo | «Ver detalle» |
 
 ### 3.3 Empresas
 
-**Lista**
+**Lista:** búsqueda (razón social, correo, WhatsApp); filtros (rubro, país, departamento, ciudad, origen, estado, ejecutivo, con/sin contacto, no contactar); columnas (razón social, rubro, ciudad, contacto principal, correo, WhatsApp, ejecutivo, estado, origen, última actividad). Botones: «Nueva empresa», «Importar Excel», «Exportar» (CSV filtrado), acciones masivas («Reasignar a…», «Marcar No contactar» con confirmación, «Cambiar estado») y «Ver».
 
-| Elemento | Función |
-|---|---|
-| Búsqueda | Razón social, correo, WhatsApp |
-| Filtros | Rubro, país, departamento, ciudad, origen, estado, ejecutivo, con/sin contacto, no contactar |
-| Columnas | Razón social, rubro, ciudad, contacto principal, correo, WhatsApp, ejecutivo, estado, origen, última actividad |
-| Botón «Nueva empresa» | Abre el formulario |
-| Botón «Importar Excel» | Va a Importar |
-| Botón «Exportar» | CSV de la selección filtrada |
-| Acciones masivas | «Reasignar a…» (ejecutivo o equitativo), «Marcar No contactar» (confirma), «Cambiar estado» |
-| Fila → «Ver» | Abre la ficha |
+**Formulario:** razón social*, NIT, rubro*, país*, departamento*, ciudad*, sitio web, redes, estado* (sugerida, prospecto, en gestión, cliente, descartada), origen (solo lectura), ejecutivo asignado* (o «Equitativo»), No contactar (pide motivo).
 
-**Formulario de empresa**
-
-| Campo | Oblig. | Descripción |
-|---|---|---|
-| Razón social | * | |
-| NIT | — | |
-| Rubro | * | Lista de rubros |
-| País, Departamento, Ciudad | * | |
-| Sitio web, Redes | — | |
-| Estado | * | sugerida, prospecto, en gestión, cliente, descartada |
-| Origen | Solo lectura | carga_ejecutivo, carga_admin, web, chat, whatsapp, campaña, prospección |
-| Ejecutivo asignado | * | Selección o «Equitativo» |
-| No contactar | — | Casilla; pide motivo |
-
-**Ficha de empresa** (pestañas): Datos · Contactos (agregar, editar, marcar principal, marcar correo inválido) · Oportunidades · Actividades · Documentos · Envíos · Historial.
+**Ficha:** Datos · Contactos (agregar, editar, marcar principal, marcar correo inválido) · Oportunidades · Actividades · Documentos · Envíos · Historial.
 
 ### 3.4 Importar
 
 | Paso | Elemento | Función |
 |---|---|---|
-| 1 | Botón «Descargar plantilla Excel» | Archivo con las columnas: razón social, rubro, nombre del contacto, cargo, correo, WhatsApp, teléfono, ciudad (más país y departamento opcionales) |
-| 1 | Zona de carga | `.xlsx` o `.csv`, máximo propuesta 5 MB |
-| 2 | Mapeo de columnas | Asocia cada columna del archivo con un campo; recuerda el mapeo |
-| 2 | Asignar a | «Equitativo entre ejecutivos activos», o un ejecutivo, o «Sin asignar» |
+| 1 | «Descargar plantilla Excel» | Columnas: razón social, rubro, nombre del contacto, cargo, correo, WhatsApp, teléfono, ciudad (país y departamento opcionales) |
+| 1 | Zona de carga | `.xlsx` o `.csv`, máximo 5 MB |
+| 2 | Mapeo de columnas | Asocia cada columna con un campo; recuerda el mapeo |
+| 2 | Asignar a | «Equitativo entre ejecutivos activos», un ejecutivo o «Sin asignar» |
 | 3 | Vista previa | Filas válidas, con error y posibles duplicados, con motivo por fila |
-| 3 | Botón «Descargar errores» | Excel con filas rechazadas y causa |
-| 3 | Botón «Confirmar importación» | Crea empresas y contactos; duplicados van a la cola; empresas sin correo ni WhatsApp ni teléfono se marcan «sin contacto» |
-| 4 | Resumen | Nuevas, duplicadas, con error, sin contacto; botón «Ver empresas importadas» |
+| 3 | «Descargar errores» | Excel con filas rechazadas y causa |
+| 3 | «Confirmar importación» | Crea empresas y contactos; duplicados a la cola; sin correo, WhatsApp ni teléfono → «sin contacto» |
+| 4 | Resumen | Nuevas, duplicadas, con error, sin contacto; «Ver empresas importadas» |
 
 ### 3.5 Duplicados
 
-| Elemento | Función |
-|---|---|
-| Lista de pares | Puntaje, señales (correo igual, nombre similar, teléfono igual) |
-| Comparación lado a lado | Datos de ambas empresas y de sus oportunidades y ejecutivos |
-| «Vincular al registro existente» | Mantiene la empresa existente y descarta la nueva; opcional asignar el ejecutivo que la cargó |
-| «Mantener como distintas» | Marca el par como no duplicado |
-| «Fusionar» | Unifica contactos y oportunidades en el registro elegido (confirma) |
-| «Dejar en revisión» | Mantiene el par en cola |
+Lista de pares (puntaje y señales) con comparación lado a lado de empresas, oportunidades y ejecutivos. Acciones: «Vincular al registro existente» (opcional: asignar al ejecutivo que la cargó), «Mantener como distintas», «Fusionar» (confirma) y «Dejar en revisión».
 
 ### 3.6 Prospección asistida
 
 | Pestaña | Elementos |
 |---|---|
-| Extraer de texto o enlaces | Caja de texto o lista de URLs, rubro objetivo (opcional), botón «Extraer empresas» |
-| Pendientes de validar | Tabla: empresa, rubro, ciudad, contactos hallados, **fuente (enlace) y fragmento**, estado «no verificada» |
+| Extraer de texto o enlaces | Caja de texto o URLs, rubro objetivo (opcional), «Extraer empresas» |
+| Pendientes de validar | Empresa, rubro, ciudad, contactos hallados, **fuente (enlace) y fragmento**, estado «no verificada» |
 
-Acciones por fila: «Editar», «Aprobar» (pasa a Prospecto y se asigna), «Rechazar». Acciones masivas: «Aprobar seleccionadas», «Rechazar seleccionadas». Los contactos sin respaldo literal en la fuente aparecen vacíos.
+Por fila: «Editar», «Aprobar» (pasa a Prospecto y se asigna), «Rechazar». Masivas: «Aprobar seleccionadas», «Rechazar seleccionadas». Los contactos sin respaldo literal en la fuente aparecen vacíos.
 
 ### 3.7 Oportunidades
 
-Vista Kanban (columnas por etapa) y vista lista. Filtros: ejecutivo, etapa, origen, rubro, rango de fechas, sin actividad.
-
-| Elemento | Función |
-|---|---|
-| Tarjeta/fila | Código, empresa, stand(s), paquete, ejecutivo, etapa, última actividad, días sin actividad |
-| «Ver» | Ficha de la oportunidad (igual a la del ejecutivo, con todas las acciones del administrador) |
-| «Reasignar» | Elige ejecutivo; pide motivo; registra en `assignment_history` |
-| «Cambiar etapa» | Con confirmación; «Descartado» exige motivo |
+Vista Kanban (columnas por etapa) y lista. Filtros: ejecutivo, etapa, origen, rubro, fechas, sin actividad. Tarjeta/fila: código, empresa, stands, paquete, ejecutivo, etapa, última actividad, días sin actividad. Acciones: «Ver» (ficha del ejecutivo con todas las acciones del administrador), «Reasignar» (ejecutivo y motivo; registra `assignment_history`), «Cambiar etapa» (confirma; «Descartado» exige motivo).
 
 ### 3.8 Ejecutivos
 
@@ -249,99 +198,79 @@ Vista Kanban (columnas por etapa) y vista lista. Filtros: ejecutivo, etapa, orig
 
 | Botón | Acción |
 |---|---|
-| «Crear ejecutivo» | Abre el formulario |
-| «Editar» | Abre el formulario |
+| «Crear ejecutivo» / «Editar» | Abre el formulario |
 | «Bloquear» / «Desbloquear» | Impide el ingreso; sus oportunidades abiertas quedan marcadas para reasignación (confirma) |
 | «Desactivar» | Baja lógica; deja de recibir asignaciones (confirma) |
-| «Restablecer contraseña» | Genera contraseña temporal y la muestra una vez |
-| «Reasignar cartera» | Transfiere oportunidades abiertas a otros ejecutivos (equitativo o elegido) |
-| «Ver desempeño» | Embudo, actividad, ventas y progreso del ejecutivo |
+| «Restablecer contraseña» | Contraseña temporal, visible una vez |
+| «Reasignar cartera» | Transfiere oportunidades abiertas (equitativo o elegido) |
+| «Ver desempeño» | Embudo, actividad, ventas y progreso |
 
-**Formulario de ejecutivo**
-
-| Campo | Oblig. | Descripción |
-|---|---|---|
-| Nombre completo | * | |
-| Correo de acceso | * | Único |
-| Contraseña temporal | * al crear | Obliga a cambiarla en el primer ingreso |
-| Cargo | — | Se muestra en documentos y constancia |
-| Número de WhatsApp | * | E.164; a este número se redirige al cliente |
-| Correo público | — | Se usa en Reply-To y firma |
-| Experiencia (breve) | — | |
-| Recibe asignaciones | * | Sí/No |
-| Meta de ventas | — | Opcional (P19) |
-| Estado | * | activo, bloqueado, inactivo |
+**Formulario:** nombre completo*, correo de acceso* (único), contraseña temporal* al crear (obliga a cambiarla), cargo, WhatsApp* (E.164; a este número se redirige al cliente), correo público (Reply-To y firma), experiencia, recibe asignaciones*, meta de ventas, estado* (activo, bloqueado, inactivo).
 
 ### 3.9 Asignación
 
-| Elemento | Función |
-|---|---|
-| Modo vigente | «Equitativa por carga» (única activa en la v1) |
-| Tabla de carga | Ejecutivo, oportunidades abiertas, nuevas sin contactar, sin contacto |
-| Botón «Reasignar oportunidades» | Selección múltiple y destino |
-| Botón «Redistribuir equitativamente» | Reparte las oportunidades marcadas para reasignación (confirma) |
-| Historial | Últimas asignaciones y reasignaciones |
+Modo vigente «Equitativa por carga»; tabla de carga (ejecutivo, abiertas, nuevas sin contactar, sin contacto); «Reasignar oportunidades» (selección múltiple y destino); «Redistribuir equitativamente» (reparte las marcadas para reasignación; confirma); historial.
 
 ### 3.10 Plano e inventario
 
 | Elemento | Función |
 |---|---|
-| Plano con estados | Mismo plano del sitio, con detalle interno (empresa y ejecutivo de cada reserva) |
+| Plano con estados | El del sitio, con detalle interno (empresa y ejecutivo de cada reserva) |
 | Tabla de stands | Código, zona, tipo, área, precio por m², estado, empresa, ejecutivo, expira en |
 | Filtros | Zona, tipo, estado |
-| «Crear stand» | Formulario: código*, zona*, tipo*, área* (9 por defecto), precio por m²*, referencia del plano, notas |
-| «Editar» | Mismos campos; el precio nuevo no altera lo ya ofrecido (snapshot) |
-| «Cambiar estado» | Elige estado destino permitido; motivo* (confirma) |
-| «Inhabilitar» / «Habilitar» | Quita o devuelve el stand a la venta; no permitido con reserva activa |
-| «Historial» | `stand_events` del stand |
-| «Ajustar precio por m² masivo» | Aplica a una selección; muestra vista previa (confirma) |
+| «Crear stand» | Código*, zona*, tipo*, área* (9), precio por m²*, referencia del plano, notas |
+| «Editar» | Mismos campos; el precio nuevo no altera lo ya ofrecido |
+| «Cambiar estado» | Estado destino permitido (`04` §2); motivo* (confirma) |
+| «Inhabilitar» / «Habilitar» | Saca o devuelve el stand a la venta; no con reserva activa |
+| «Historial» | `stand_events` |
+| «Ajustar precio por m² masivo» | Sobre una selección, con vista previa (confirma) |
 
 ### 3.11 Paquetes
 
 | Campo | Oblig. | Descripción |
 |---|---|---|
 | Nombre | * | Oro, Platino, Diamante u otro |
-| Precio | * | Precio total del paquete en la moneda de Configuración ($us por defecto); incluye un stand y reemplaza su precio |
+| Precio | * | Total del paquete; incluye sus stands y reemplaza su precio |
+| Cantidad de stands | * | Oro 1, Platino 2, Diamante 4 |
 | Beneficios | * | Lista ordenable de viñetas |
 | Aplica a | * | Interior, exterior o ambos |
 | Activo | * | |
 | Orden | — | Posición en el sitio |
 
-Botones: «Crear paquete», «Editar», «Activar/Desactivar», «Reordenar». Un paquete con ventas no se elimina; solo se desactiva.
+Botones: «Crear paquete», «Editar», «Activar/Desactivar», «Reordenar». Un paquete con ventas no se elimina; se desactiva.
 
 ### 3.12 Reservas y ventas
 
-| Elemento | Función |
+Lista: código, empresa, stands, paquete, estado, monto, anticipo, ejecutivo, fechas; filtros por estado, ejecutivo, zona, tipo y fechas. Ficha: datos, comprobante y contrato (ver/descargar), historial.
+
+| Botón | Acción |
 |---|---|
-| Lista | Código, empresa, stand, paquete, estado, monto, anticipo, ejecutivo, fechas |
-| Filtros | Estado, ejecutivo, zona, tipo, fechas |
-| Ficha | Datos de la reserva, comprobante y contrato (ver/descargar), historial |
-| «Confirmar venta» | Abre el formulario de venta (ver 4.6) |
-| «Liberar stand» | Reservado → Disponible; pide motivo; lead a Descartado o etapa anterior (confirma) |
+| «Confirmar venta» | Formulario de venta (4.6) |
+| «Liberar stand» | Reservado → Disponible; motivo; lead a Descartado o etapa anterior (confirma) |
 | «Cancelar venta» | Vendido → Disponible; solo administrador; motivo* (confirma) |
 | «Exportar» | CSV |
-| «Registrar venta directa» | Abre el formulario de venta directa (3.12.1) |
+| «Registrar venta directa» | Formulario de 3.12.1 |
 
-#### 3.12.1 Formulario de venta directa (solo administrador)
+#### 3.12.1 Venta directa (solo administrador)
 
-Sirve para registrar los stands que ya se vendieron fuera del flujo web. No pasa por el bloqueo de 30 minutos ni por la reserva.
+Registra stands vendidos fuera del flujo web; no pasa por bloqueo ni reserva.
 
 | Campo | Oblig. | Descripción |
 |---|---|---|
-| Empresa | * | Buscar una existente o crear una nueva (razón social*, rubro*, país*, ciudad*, NIT opcional); si hay posible duplicado, se avisa antes de crear |
+| Empresa | * | Existente o nueva (razón social*, rubro*, país*, ciudad*, NIT opcional); avisa de posibles duplicados |
 | Contacto | — | Nombre, cargo, correo, WhatsApp |
-| Stand(s) | * | Solo stands disponibles y habilitados |
-| Opción de compra | * | Por stand: «Solo stand» o un paquete |
-| Ejecutivo que cerró la venta | * | Todo lead tiene un ejecutivo |
-| Monto total | * | Calculado con la regla de precio (02 §4.8); editable solo con motivo |
-| Anticipo pagado | — | Opcional (P13) |
+| Stand(s) | * | Solo disponibles y habilitados |
+| Opción de compra | * | Por stand: «Solo stand» o paquete |
+| Ejecutivo que cerró la venta | * | Todo lead tiene ejecutivo |
+| Monto total | * | Calculado con `04` §1.8; editable solo con motivo |
+| Anticipo pagado | — | |
 | Moneda | * | Por defecto la de Configuración |
 | Fecha de la venta | — | Por defecto hoy |
-| Comprobante de pago | — | PDF o imagen, máximo propuesta 10 MB |
+| Comprobante de pago | — | PDF o imagen, máximo 10 MB |
 | Contrato firmado | — | PDF |
 | Notas | — | |
 
-Botón «Registrar venta» (confirma): stand Disponible → Vendido, lead creado en etapa Vendido (origen `carga_admin`), reserva en estado vendido y auditoría. Si algún stand ya no está disponible, no se registra nada y se indica cuál.
+«Registrar venta» (confirma): stand Disponible → Vendido; lead creado en Vendido (origen `carga_admin`); reserva `vendido`; auditoría. Si algún stand ya no está disponible, no se registra nada y se indica cuál.
 
 ### 3.13 Plantillas
 
@@ -349,63 +278,63 @@ Botón «Registrar venta» (confirma): stand Disponible → Vendido, lead creado
 
 | Botón | Acción |
 |---|---|
-| «Nueva plantilla» | Elige tipo (constancia, invitación, propuesta, contrato, nutrición) y layout (`membrete` para los PDF; ver `08` §6) |
+| «Nueva plantilla» | Tipo (constancia, invitación por correo, invitación comercial, propuesta, contrato, nutrición) y layout (`membrete` o `invitacion` para PDF; `07` §6) |
 | «Editar contenido» | Abre el editor |
-| «Vista previa» | Genera PDF o correo con datos de ejemplo |
-| «Publicar versión» | Crea una versión nueva activa |
-| «Restaurar versión» | Vuelve a una versión anterior |
-| «Marcar como predeterminada» | Es la que se usa por defecto para ese tipo |
-| «Duplicar» | Copia la plantilla |
-| «Archivar» | Deja de estar disponible |
+| «Vista previa» | PDF o correo con datos de ejemplo |
+| «Publicar versión» | Crea una versión activa nueva |
+| «Restaurar versión» | Vuelve a una anterior |
+| «Marcar como predeterminada» | La usada por defecto para ese tipo |
+| «Duplicar» / «Archivar» | Copia o retira la plantilla |
 
-**Editor de contenido:** nombre*, asunto (solo correo), cuerpo* con bloques editables; menú «Insertar variable» (lista blanca); validador que marca variables desconocidas; contador de caracteres; vista previa lateral.
+**Editor:** nombre*, asunto (solo correo), cuerpo* por bloques (texto, texto con formato o cláusula; en contratos, interruptor «Bloqueado»); «Insertar variable» (lista blanca de `07` §5); validador de variables desconocidas; vista previa lateral que avisa si no cabe en una hoja. «Publicar versión» de un contrato se rechaza si alguna cláusula está vacía.
 
-**Tema y marca (solo administrador):** logo (subir), color dorado y color oscuro de ondas (por defecto `#F5B301` y `#3A3A3A`), textos del encabezado (`marca.nombre`, `marca.subtitulo`) y del pie (`marca.firma_pie`), botón «Vista previa», botón «Publicar tema». Las tipografías son las del diseño (Montserrat y Fira Sans) y no se cambian. El HTML y CSS de los layouts viven en el repositorio (R8, `08`). Los ejecutivos no ven esta pantalla.
+**Tema y marca (solo administrador):** logo, color dorado (`#F5B301`) y oscuro de ondas (`#3A3A3A`), textos del encabezado (`marca.nombre`, `marca.subtitulo`) y del pie (`marca.firma_pie`), «Vista previa» y «Publicar tema». Las tipografías (Montserrat y Fira Sans) no se cambian. El HTML y CSS de los layouts viven en el repositorio.
 
 ### 3.14 Documentos
 
 | Elemento | Función |
 |---|---|
-| Bandeja | Código, tipo, empresa, creado por (agente/usuario), estado, fecha |
-| Filtros | Estado, tipo, ejecutivo |
+| Bandeja | Código, tipo, empresa, creado por (agente/usuario), estado, fecha; filtros por estado, tipo y ejecutivo |
 | «Abrir» | Vista previa del PDF y datos usados |
-| «Aprobar» | En revisión → Aprobado (habilita el envío) |
-| «Rechazar» | Pide comentario; vuelve a borrador |
-| «Descargar» | PDF; los contratos no aprobados llevan marca de agua BORRADOR |
-| «Enviar» | Envía por correo desde la cuenta de la empresa; solo documentos aprobados |
+| «Aprobar» / «Rechazar» | En revisión → Aprobado; o devuelve a Borrador con comentario |
+| «Descargar» | PDF; contratos no aprobados con marca de agua BORRADOR |
+| «Enviar» | Por correo (n8n) desde la cuenta de la empresa; solo documentos aprobados |
 | «Anular» | Marca anulado; no se puede enviar |
+| «Nuevo documento» | Asistente de 3.14.1 (cualquier empresa) |
+
+#### 3.14.1 Asistente «Nuevo documento» (administrador y ejecutivo)
+
+El ejecutivo ve solo las empresas de su cartera. También se abre desde la ficha de una empresa («Generar documento») con la empresa elegida.
+
+| Paso | Qué se elige | Reglas |
+|---|---|---|
+| 1. Empresa | Empresa y contacto destinatario* | Por defecto el contacto principal |
+| 2. Plantilla | Constancia, propuesta, contrato (borrador) o invitación comercial | Disponibles aunque no haya oportunidad |
+| 3. Datos comerciales | Constancia, propuesta y contrato: una oportunidad de la empresa o, si no tiene, los **stands** (disponibles y habilitados, máximo 4) con su opción de compra y descuento opcional. Invitación comercial: sin stands; usa los paquetes activos y el precio por m², y una vigencia opcional | Precio con `04` §1.8; descuento sobre el tope pide aprobación. Los stands elegidos así **no se bloquean ni se reservan** |
+| 4. Texto | Editor por bloques; se edita cualquier bloque salvo los bloqueados | Variables como fichas no editables; «Restaurar bloque»; aviso si no cabe en una hoja |
+| 5. Revisar y enviar | «Vista previa» (PDF con datos reales) y botones | Un documento En revisión o Aprobado que se edita vuelve a Borrador |
+
+| Botón | Acción |
+|---|---|
+| «Descargar PDF» | Descarga directa; contratos no aprobados con marca de agua |
+| «Enviar por correo» | Desde la cuenta de la empresa, con el PDF adjunto y Reply-To del ejecutivo; confirma destinatario y asunto; solo documentos aprobados |
+| «Enviar por WhatsApp» | Abre `wa.me/<WhatsApp del contacto>` con texto sugerido (editable) y enlace firmado de 7 días; no adjunta el archivo; sin WhatsApp, «Copiar enlace»; la actividad se registra con «Contacté por WhatsApp» |
+| «Enviar a revisión» | Para documentos que exigen aprobación según `documents.approval`; lo creado por el administrador queda aprobado al confirmar (el contrato sigue en Borrador hasta su aprobación expresa) |
+
+Los contratos nunca se envían sin aprobación humana.
 
 ### 3.15 Campañas y difusión
 
 | Pestaña | Contenido |
 |---|---|
-| Campañas | Lista con estado, destinatarios, enviados, fallidos, pendientes |
-| Cola de envíos | Mensajes en cola con fecha programada; botón «Cancelar envío» |
+| Campañas | Estado, destinatarios, enviados, fallidos, pendientes |
+| Cola de envíos | Mensajes en cola con fecha; «Cancelar envío» |
 | Lista de exclusión | Correos, dominios y teléfonos; «Agregar», «Quitar» (confirma) |
 | Cuentas de envío | Estado y tope diario de cada cuenta |
 
-**Formulario de campaña**
+**Formulario de campaña:** nombre*, segmento* (rubros, país, departamento, estado prospecto, ejecutivo, con correo), plantilla de invitación* (versión activa), cuenta de envío*, fecha de inicio*, ventana horaria y días* (08:30–18:00, lunes a sábado, hora de La Paz), tamaño de lote* (8–12), intervalo entre lotes* (20–40 min con variación aleatoria), tope diario* (respeta el calentamiento), seguimiento único N2 (activar y días de espera, 5–7).
 
-| Campo | Oblig. | Descripción |
-|---|---|---|
-| Nombre | * | |
-| Segmento | * | Rubro(s), país, departamento, estado (prospecto), ejecutivo, con correo |
-| Plantilla de invitación | * | Versión activa |
-| Cuenta de envío | * | |
-| Fecha de inicio | * | |
-| Ventana horaria y días | * | Propuesta 08:30–18:00, lunes a sábado, hora de La Paz |
-| Tamaño de lote | * | Propuesta 8–12 |
-| Intervalo entre lotes | * | Propuesta 20–40 minutos con variación aleatoria |
-| Tope diario | * | Respeta la rampa de calentamiento |
-| Seguimiento único (N2) | — | Activar o no, con días de espera (propuesta 5–7) |
-
-| Botón | Acción |
-|---|---|
-| «Previsualizar destinatarios» | Lista con exclusiones aplicadas y motivos de omisión |
-| «Enviar prueba» | Envía un ejemplo al correo del administrador |
-| «Programar» | Crea los mensajes en cola con su horario |
-| «Pausar» / «Reanudar» | Detiene o continúa el envío |
-| «Cancelar» | Cancela los mensajes pendientes (confirma) |
+Botones: «Previsualizar destinatarios» (con exclusiones y motivos), «Enviar prueba» (al correo del administrador), «Programar», «Pausar» / «Reanudar», «Cancelar» (confirma).
 
 ### 3.16 Agentes de IA
 
@@ -413,204 +342,149 @@ Una tarjeta por módulo (Atención, Prospección, Contenido, Difusión).
 
 | Elemento | Función |
 |---|---|
-| Interruptor «Habilitado» | Enciende o apaga el módulo |
-| Selector «Modo» | Automático · Con aprobación · Apagado. Prospección no permite «Automático»; contratos siempre exigen aprobación |
-| Editor de prompt | Texto del sistema; «Guardar» crea una versión; «Restaurar» vuelve a una anterior |
-| Reglas | Campos por agente: tono, longitud máxima, temas permitidos, temas prohibidos, datos que nunca revela, límite diario de ejecuciones |
-| Perfil de modelo | Qué lista de proveedores usa |
-| Botón «Probar» | Caja de prueba (entrada de ejemplo, resultado, proveedor usado, tokens, tiempo) sin efectos reales |
-| Pestaña «Ejecuciones» | Fecha, disparador, estado, proveedor, tokens, latencia; clic muestra entrada y salida |
-| Pestaña «Versiones» | Historial de prompts y reglas con autor |
+| «Habilitado» | Enciende o apaga el módulo |
+| «Modo» | Automático · Con aprobación · Apagado (`06` §1) |
+| Editor de prompt | «Guardar» crea versión; «Restaurar» vuelve a una anterior |
+| Reglas | Tono, longitud máxima, temas permitidos y prohibidos, datos que nunca revela, límite diario de ejecuciones |
+| Perfil de modelo | Lista de proveedores que usa |
+| «Probar» | Entrada de ejemplo, resultado, proveedor, tokens y tiempo; sin efectos reales |
+| «Ejecuciones» | Fecha, disparador, estado, proveedor, tokens, latencia; clic muestra entrada y salida |
+| «Versiones» | Historial de prompts y reglas con autor |
 
-**Proveedores de IA**
-
-| Elemento | Función |
-|---|---|
-| Lista ordenable | Gemini, Groq, OpenRouter; arrastrar cambia la prioridad |
-| Interruptor por proveedor | Habilita o deshabilita |
-| Estado | Activo, pausado hasta una hora, sin clave, agotado |
-| Uso del día | Solicitudes y tokens |
-| «Probar conexión» | Envía una consulta mínima |
+**Proveedores de IA:** lista ordenable (Gemini, Groq, OpenRouter; arrastrar cambia la prioridad), interruptor por proveedor, estado (activo, pausado hasta una hora, sin clave, agotado), uso del día y «Probar conexión».
 
 ### 3.17 Metas y resumen semanal
 
-| Elemento | Función |
-|---|---|
-| Metas del evento | Ocupación objetivo y metas por rubro; guardar |
-| Rubros objetivo | Prioridad y activo por rubro |
-| Resumen semanal | Métricas calculadas por SQL: ocupación por zona y tipo, embudo, leads por rubro y país, desempeño por ejecutivo y comparación con la semana anterior; sin texto redactado por IA (R1) |
-| «Generar ahora» | Calcula el resumen de la semana en curso |
-| Historial | Resúmenes anteriores |
+Metas del evento (ocupación objetivo y metas por rubro); rubros objetivo (prioridad y activo); resumen semanal calculado por SQL (ocupación por zona y tipo, embudo, leads por rubro y país, desempeño por ejecutivo y comparación con la semana anterior; sin texto de IA); «Generar ahora»; historial.
 
 ### 3.18 Chat y preguntas frecuentes
 
 | Pestaña | Elementos |
 |---|---|
-| Preguntas frecuentes | Tabla: pregunta, respuesta, palabras clave, idioma, activa. Botones «Nueva», «Editar», «Activar/Desactivar», «Probar» (muestra qué respuesta daría el chat) |
-| Información aprobada para el chat | Bloques de texto del evento, precios y reglas que el agente puede usar |
-| Conversaciones | Lista con fecha, intención, derivada o no; abrir muestra la transcripción; «Convertir en lead» |
-| Límites | Mensajes por IP, mensajes por conversación, mensaje cuando no hay IA disponible |
+| Preguntas frecuentes | Pregunta, respuesta, palabras clave, idioma, activa; «Nueva», «Editar», «Activar/Desactivar», «Probar» |
+| Información aprobada | Bloques de texto del evento, precios y reglas que el agente puede usar |
+| Conversaciones | Fecha, intención, derivada o no; transcripción; «Convertir en lead» |
+| Límites | Mensajes por IP y por conversación; mensaje cuando no hay IA |
 
 ### 3.19 Comunicados
 
-| Campo | Oblig. | Descripción |
-|---|---|---|
-| Título | * | |
-| Mensaje | * | Texto enriquecido básico |
-| Audiencia | * | Todos los ejecutivos o uno específico |
-| Prioridad | * | Normal o alta (alta se muestra como banner) |
-| Vigencia | — | Desde y hasta |
-
-Botones: «Publicar», «Guardar borrador», «Archivar». Se muestra cuántos ejecutivos lo leyeron.
+Campos: título*, mensaje* (texto enriquecido básico), audiencia* (todos los ejecutivos o uno), prioridad* (normal o alta; alta se muestra como banner), vigencia (desde y hasta). Botones: «Publicar», «Guardar borrador», «Archivar». Muestra cuántos ejecutivos lo leyeron.
 
 ### 3.20 Reportes
 
 | Reporte | Contenido |
 |---|---|
 | Ocupación | Por estado, zona y tipo; evolución |
-| Ventas | Monto, anticipos, por paquete, por ejecutivo, por rubro |
+| Ventas | Monto, anticipos, por paquete, ejecutivo y rubro |
 | Embudo | Conversión entre etapas |
 | Desempeño por ejecutivo | Oportunidades, actividades, tiempos de primer contacto, ventas, progreso frente a meta |
 | Campañas | Enviados, fallidos, omitidos, respuestas registradas |
 | Origen de leads | Web, chat, WhatsApp, carga, campaña, prospección |
 | Rubros y países | Cobertura y conversión |
-| Actividad | Actividades registradas por ejecutivo y día |
+| Actividad | Actividades por ejecutivo y día |
 
-Elementos: filtros de fecha, ejecutivo, rubro, país; «Exportar CSV» (R9). Un ejecutivo solo accede a sus propios reportes.
+Filtros de fecha, ejecutivo, rubro y país; «Exportar CSV». Un ejecutivo solo accede a sus reportes.
 
 ### 3.21 Configuración
 
 | Sección | Campos y botones |
 |---|---|
-| Datos de la empresa | Razón social*, NIT*, correo de envío*, contacto*, dirección*, teléfono, sitio web, logo y datos legales adicionales (lista editable de campo y valor, por ejemplo representante legal); se usan en correos, constancias y contratos |
-| Cuentas de envío | «Conectar cuenta» (Gmail OAuth o SMTP), tope diario, fecha de inicio de calentamiento, «Enviar correo de prueba», estado |
-| Reglas de reserva | Duración del bloqueo en minutos (30), máximo de stands por solicitud (3), días de alerta por reserva inactiva (7), horas de alerta por lead nuevo sin contacto (4) |
-| Precios y beneficios | Moneda (por defecto $us); precio base por m²; beneficios estándar del stand (lista editable) |
+| Datos de la empresa | Razón social*, NIT*, correo de envío*, contacto*, dirección*, teléfono, sitio web, logo y datos legales adicionales (campo y valor, por ejemplo representante legal); se usan en correos, constancias y contratos |
+| Cuentas de envío | «Registrar cuenta» (correo del buzón SMTP, nombre de su credencial en n8n), tope diario, inicio de calentamiento, «Enviar correo de prueba», estado. La contraseña SMTP se guarda solo en n8n |
+| Reglas de reserva | Duración del bloqueo (30 min), máximo de stands por solicitud (4), días de alerta por reserva inactiva (7), horas de alerta por lead sin contacto (4) |
+| Precios y beneficios | Moneda ($us), precio base por m², beneficios estándar del stand, forma de pago, vigencia de propuestas |
 | Descuentos | Descuento máximo del ejecutivo sin aprobación (0%) |
-| Horario | Zona horaria, días y horas laborales |
+| Documentos | Aprobación por tipo: propuesta (sí) e invitación comercial (no) editables; constancia (no) y contrato (siempre) fijos |
+| Horario y automatización | Zona horaria, días y horas laborales, ventana operativa de n8n |
 | Evento | Nombre, fecha, lugar, metas generales |
 | Rubros | Crear, editar, ordenar, activar |
 | Textos legales | Leyenda de la constancia, frase de baja de las invitaciones, aviso de datos |
 | Notificaciones | Canales activos (panel y correo) |
-| Administradores | Crear, bloquear y desactivar otros administradores y usuarios de Presidencia |
+| Administradores | Crear, bloquear y desactivar administradores y usuarios de Presidencia |
 | Respaldos | Último respaldo y estado (solo lectura) |
 
 ### 3.22 Auditoría
 
-Tabla con fecha, usuario, acción, entidad y detalle; filtros por usuario, acción, entidad y fechas; botón «Exportar». Solo lectura.
+Fecha, usuario, acción, entidad y detalle; filtros por usuario, acción, entidad y fechas; «Exportar». Solo lectura.
 
 ---
 
-## 4. Panel del Ejecutivo de ventas
+## 4. Panel del Ejecutivo
 
-Menú lateral: Inicio · Mis oportunidades · Seguimiento manual · Mi cartera · Plano · Reservas y ventas · Documentos · Plantillas · Notificaciones · Comunicados · Mis reportes · Mi perfil. Optimizado para móvil.
+Menú: Inicio · Mis oportunidades · Seguimiento manual · Mi cartera · Plano · Reservas y ventas · Documentos · Plantillas · Notificaciones · Comunicados · Mis reportes · Mi perfil. Optimizado para móvil.
 
 ### 4.1 Inicio
 
-| Elemento | Función |
-|---|---|
-| Tarjetas | Oportunidades activas, nuevas sin contactar, propuestas enviadas, reservas, ventas, monto vendido |
-| Progreso | % frente a la meta si el administrador la definió |
-| «Hoy» | Próximas acciones programadas y vencidas |
-| Alertas | Leads nuevos sin primer contacto, reservas sin actividad, bloqueos por expirar |
-| Comunicados | Los vigentes dirigidos al ejecutivo |
-| Accesos rápidos | «Nueva empresa», «Importar cartera», «Ver plano» |
+Tarjetas (oportunidades activas, nuevas sin contactar, propuestas enviadas, reservas, ventas, monto vendido); progreso frente a la meta si existe; «Hoy» (próximas acciones y vencidas); alertas (leads sin primer contacto, reservas sin actividad, bloqueos por expirar); comunicados vigentes; accesos rápidos («Nueva empresa», «Importar cartera», «Ver plano»).
 
 ### 4.2 Mis oportunidades
 
-Pestañas: Nuevas · En seguimiento · Con propuesta · Reservadas · Vendidas · Descartadas.
+Pestañas: Nuevas · En seguimiento · Con propuesta · Reservadas · Vendidas · Descartadas. Fila: código, empresa, contacto, stands, paquete, etapa, días sin actividad, próxima acción.
 
-| Elemento | Función |
+| Botón | Función |
 |---|---|
-| Fila | Código, empresa, contacto, stand(s), paquete, etapa, días sin actividad, próxima acción |
 | «Abrir» | Ficha |
 | «Contacté por WhatsApp» | Registra primer contacto y actividad en un clic |
 | «WhatsApp» | Abre `wa.me` al contacto con texto sugerido |
-| «Llamar» | Abre el marcador del teléfono |
-| «Correo» | Abre «Nuevo correo» (ver 4.7) |
-| «Registrar actividad» | Abre el diálogo rápido |
+| «Llamar» | Abre el marcador |
+| «Correo» | Abre «Nuevo correo» (documento o mensaje; sale por n8n) |
+| «Registrar actividad» | Diálogo rápido |
 
 ### 4.3 Seguimiento manual
 
-Empresas asignadas sin correo, WhatsApp ni teléfono. Muestran el mensaje «Seguimiento manual: busca un medio de contacto». Acciones: «Completar datos» (agrega contacto; al guardar pasa a la lista normal), «Registrar actividad», «Descartar» (motivo).
+Empresas asignadas sin correo, WhatsApp ni teléfono («Seguimiento manual: busca un medio de contacto»). Acciones: «Completar datos» (al guardar pasa a la lista normal), «Registrar actividad», «Descartar» (motivo).
 
 ### 4.4 Ficha de la oportunidad
 
 | Bloque | Contenido y acciones |
 |---|---|
-| Encabezado | Código, empresa, etapa actual, ejecutivo, origen, mensaje del cliente |
-| Datos de la empresa y contacto | Editables dentro de lo permitido; «Marcar No contactar» (pide motivo) |
-| Stands y paquete | Stand(s), paquete (si lo hay), precio aplicado (el del paquete o, sin paquete, el del stand), descuento, total |
-| «Ajustar descuento» | Campos: porcentaje o monto, motivo*. Dentro del tope se aplica; sobre el tope crea una solicitud al administrador |
-| Línea de tiempo | Actividades, cambios de etapa, documentos, envíos, avisos del sistema |
-| «Registrar actividad» | Tipo*, resumen*, fecha y hora, próxima acción (fecha) |
-| «Cambiar etapa» | Selector; «Descartado» exige motivo |
-| «Generar documento» | Tipo*, plantilla*, texto adicional; crea borrador (4.7) |
-| «Reservar stand» | Cambia el stand a Reservado y detiene el conteo (confirma) |
-| «Registrar venta» | Abre el formulario de venta (4.6) |
-| «Liberar stand» | Reservado o bloqueado → Disponible; pide motivo y destino del lead (confirma) |
-| «Descartar oportunidad» | Pide motivo; libera stands bloqueados o reservados asociados |
+| Encabezado | Código, empresa, etapa, ejecutivo, origen, mensaje del cliente |
+| Empresa y contacto | Editables dentro de lo permitido; «Marcar No contactar» (motivo) |
+| Stands y paquete | Stands, paquete, precio aplicado, descuento, total |
+| «Ajustar descuento» | Porcentaje o monto, motivo*; dentro del tope se aplica; sobre el tope crea solicitud al administrador |
+| Línea de tiempo | Actividades, etapas, documentos, envíos, avisos del sistema |
+| «Registrar actividad» | Tipo*, resumen*, fecha y hora, próxima acción |
+| «Cambiar etapa» | «Descartado» exige motivo |
+| «Generar documento» | Asistente de 3.14.1 con la empresa elegida |
+| «Reservar stand» | Stand → Reservado; detiene el conteo (confirma) |
+| «Registrar venta» | Formulario de 4.6 |
+| «Liberar stand» | Reservado o bloqueado → Disponible; motivo y destino del lead (confirma) |
+| «Descartar oportunidad» | Motivo; libera stands bloqueados o reservados |
 
 ### 4.5 Mi cartera
 
-| Elemento | Función |
-|---|---|
-| Tabla | Solo empresas propias: razón social, rubro, ciudad, contacto, estado, última actividad |
-| «Agregar empresa» | Mismo formulario que el administrador, sin campos administrativos |
-| «Importar Excel» | Mismo asistente de 3.4; las empresas quedan en la cartera propia |
-| «Enviar invitación» (selección) | Pone en cola invitaciones de texto plano para las empresas con correo, sujetas a lote, tope diario y exclusión |
-| «Marcar No contactar» | Pide motivo |
-| «Exportar» | CSV de su cartera |
-
-Duplicados: si al agregar o importar una empresa ya existe, se muestra «Posible duplicado enviado a revisión del administrador» y no se crea un registro nuevo.
+Tabla de empresas propias (razón social, rubro, ciudad, contacto, estado, última actividad). Botones: «Agregar empresa» (sin campos administrativos), «Importar Excel» (asistente de 3.4; quedan en su cartera), «Enviar invitación» (selección; encola invitaciones de texto plano para empresas con correo, sujetas a lote, tope y exclusión), «Marcar No contactar» (motivo), «Exportar» (CSV). Si una empresa ya existe: «Posible duplicado enviado a revisión del administrador» y no se crea un registro nuevo.
 
 ### 4.6 Plano y reservas
 
-**Plano.** Muestra el estado de todos los stands; los ejecutivos ven los datos de clientes solo en sus propios stands. Botón «Reservar para un cliente»: elegir stand disponible y oportunidad propia.
+**Plano:** estado de todos los stands; datos de clientes solo en sus propios stands. «Reservar para un cliente»: stand disponible y oportunidad propia.
 
 **Formulario «Registrar venta»**
 
 | Campo | Oblig. | Descripción |
 |---|---|---|
 | Stand(s) | * | De la oportunidad |
-| Paquete | — | Por stand; si no hay paquete rige el precio del stand |
+| Paquete | — | Por stand; sin paquete rige el precio del stand |
 | Monto total | * | Calculado (precio aplicado − descuento); editable solo con motivo |
-| Anticipo pagado | — | Opcional (P13) |
+| Anticipo pagado | — | |
 | Moneda | * | |
-| Comprobante de pago | * si hay anticipo | PDF o imagen, máximo propuesta 10 MB |
-| Contrato firmado | — | PDF; también puede subirse después |
+| Comprobante de pago | * si hay anticipo | PDF o imagen, máximo 10 MB |
+| Contrato firmado | — | PDF; puede subirse después |
 | Notas | — | |
 
-Botón «Confirmar venta»: Reservado → Vendido, marca el stand en rojo, actualiza la etapa a Vendido y registra la actividad. La venta queda sujeta a validación del administrador si EMC lo exige.
-
-**Lista de reservas y ventas:** estado, stand, empresa, monto, fechas; acciones «Abrir», «Liberar», «Registrar venta».
+«Confirmar venta»: Reservado → Vendido (rojo), etapa Vendido y actividad registrada. Lista de reservas y ventas: estado, stand, empresa, monto, fechas; acciones «Abrir», «Liberar», «Registrar venta».
 
 ### 4.7 Documentos
 
-| Elemento | Función |
-|---|---|
-| Lista | Código, tipo, empresa, estado, fecha |
-| «Generar» | Tipo (constancia, propuesta, contrato borrador), plantilla, oportunidad, texto adicional |
-| Editor de texto | Edita solo los bloques de texto permitidos; el diseño queda bloqueado |
-| «Vista previa» | PDF con datos reales |
-| «Enviar a revisión» | Para propuesta y contrato; el administrador aprueba |
-| «Descargar PDF» | Descarga directa (los contratos no aprobados llevan marca de agua) |
-| «Enviar por correo» | Desde la cuenta de la empresa; solo documentos aprobados o que no requieren aprobación; muestra el destinatario y el asunto para confirmar |
-| «Copiar enlace para WhatsApp» | Enlace firmado con vencimiento (propuesta 7 días) y texto sugerido para `wa.me` |
-
-Los contratos nunca se envían sin aprobación humana, aunque el ejecutivo lo solicite.
+Lista (código, tipo, empresa, estado, fecha). «Nuevo documento»: asistente de 3.14.1 limitado a su cartera, con «Descargar PDF», «Enviar por correo» y «Enviar por WhatsApp». «Enviar a revisión» para documentos que exigen aprobación. Edita todo el texto salvo las cláusulas bloqueadas; los contratos nunca se envían sin aprobación humana.
 
 ### 4.8 Plantillas (solo lectura)
 
-Lista de las plantillas del administrador con «Vista previa». Los ejecutivos no crean ni editan plantillas: agregan texto adicional al generar cada documento (R7).
+Lista de plantillas del administrador con «Vista previa». Los ejecutivos no crean ni editan plantillas.
 
 ### 4.9 Notificaciones y comunicados
 
-| Elemento | Función |
-|---|---|
-| Notificaciones | Nuevo lead asignado, stand bloqueado, bloqueo expirado, documento aprobado o rechazado, descuento aprobado o rechazado, reasignación, alerta de seguimiento |
-| «Marcar como leída» / «Marcar todas» | |
-| Comunicados | Lista de comunicados vigentes y anteriores; «Marcar como leído» |
+Notificaciones: nuevo lead asignado, stand bloqueado, bloqueo expirado, documento aprobado o rechazado, descuento decidido, reasignación, alerta de seguimiento; «Marcar como leída» / «Marcar todas». Comunicados vigentes y anteriores; «Marcar como leído».
 
 ### 4.10 Mis reportes
 
@@ -618,18 +492,7 @@ Ocupación general (solo lectura), mis oportunidades por etapa, mi actividad, mi
 
 ### 4.11 Mi perfil
 
-| Campo | Editable | Descripción |
-|---|---|---|
-| Nombre completo | Sí | |
-| Foto | Sí | |
-| Cargo | Sí | Aparece en documentos |
-| Experiencia | Sí | |
-| Número de WhatsApp | Sí | Requiere confirmación del administrador si cambia (propuesta) |
-| Correo público | Sí | |
-| Recibe asignaciones | No | Solo el administrador |
-| Estado | No | |
-
-Botón «Guardar» y «Cambiar contraseña».
+Editables: nombre completo, foto, cargo (aparece en documentos), experiencia, WhatsApp (el cambio requiere confirmación del administrador), correo público. No editables: recibe asignaciones y estado. Botones «Guardar» y «Cambiar contraseña».
 
 ---
 
@@ -641,38 +504,19 @@ Menú: Inicio · Ocupación · Ventas · Embudo · Ejecutivos · Reportes · Com
 |---|---|
 | Inicio | Ocupación, avance de meta, ventas, embudo resumido, leads nuevos, ranking de ejecutivos |
 | Ocupación | Plano de solo lectura y tabla por zona y tipo |
-| Ventas | Monto vendido, anticipos, por paquete, por rubro, proyección lineal simple al evento |
+| Ventas | Monto vendido, anticipos, por paquete y rubro, proyección lineal simple al evento |
 | Embudo | Conversión por etapa |
 | Ejecutivos | Oportunidades, actividad, ventas y progreso por ejecutivo |
-| Reportes | Mismos reportes del administrador con «Exportar CSV» |
+| Reportes | Los del administrador con «Exportar CSV» |
 | Comunicados | Lectura |
 
 ---
 
 ## 6. Anexo: plantillas de ejemplo
 
-Son estructuras con las variables permitidas, no textos definitivos. Los datos desconocidos (condiciones de pago, cláusulas, datos legales) quedan como marcadores por definir con EMC y su asesor legal.
+Estructuras con las variables permitidas (`07` §5). Los textos comerciales y legales los carga el administrador en Plantillas.
 
-### 6.1 Variables permitidas (lista blanca)
-
-Diseño visual y contexto de los layouts: `08-diseno-de-plantillas.md`.
-
-| Grupo | Variables |
-|---|---|
-| Empresa | `empresa.razon_social`, `empresa.nit`, `empresa.rubro`, `empresa.ciudad`, `empresa.pais` |
-| Contacto | `contacto.nombre`, `contacto.cargo`, `contacto.correo`, `contacto.whatsapp` |
-| Stand | `stand.codigo`, `stand.zona`, `stand.tipo`, `stand.area_m2`, `stand.precio_base`, `stand.precio_m2`, `stand.beneficios_estandar` |
-| Paquete | `paquete.nombre`, `paquete.precio`, `paquete.beneficios` |
-| Económico | `total.precio_stand`, `total.precio_paquete`, `total.precio_aplicado`, `total.descuento`, `total.final`, `moneda` |
-| Ejecutivo | `ejecutivo.nombre`, `ejecutivo.cargo`, `ejecutivo.whatsapp`, `ejecutivo.correo` |
-| Evento | `evento.nombre`, `evento.fecha`, `evento.fecha_larga`, `evento.anio`, `evento.lugar` |
-| Documento | `documento.codigo`, `documento.fecha_emision`, `documento.fecha_emision_larga`, `documento.validez_hasta` |
-| Bloqueo | `bloqueo.minutos` |
-| Remitente | `remitente.razon_social`, `remitente.nit`, `remitente.datos_legales`, `remitente.correo`, `remitente.direccion`, `remitente.contacto`, `remitente.area`, `remitente.ciudad`, `remitente.whatsapp`, `remitente.telefono_fijo` |
-| Sitio | `sitio.url` |
-| Condiciones | `condiciones.vigencia`, `condiciones.pago` |
-
-### 6.2 Invitación (texto plano)
+### 6.1 Invitación (texto plano)
 
 ```
 Asunto: Invitación a exponer en la Expo Inmobiliaria y Construcción EMC El Alto 2027
@@ -696,7 +540,7 @@ Cordialmente,
 Si no desea recibir más información, responda con la palabra NO ENVIAR.
 ```
 
-### 6.3 Constancia de solicitud de reserva (PDF, automática)
+### 6.2 Constancia de solicitud de reserva (PDF, automática)
 
 ```
 CONSTANCIA DE SOLICITUD DE RESERVA
@@ -719,45 +563,46 @@ Correo: {{ contacto.correo }}    WhatsApp: {{ contacto.whatsapp }}
 Esta solicitud está sujeta a validación y confirmación por parte del ejecutivo asignado; no constituye una venta confirmada.
 ```
 
-### 6.4 Propuesta comercial (PDF, con revisión)
+### 6.3 Propuesta comercial (PDF)
 
 ```
 Portada: logo · Propuesta de participación · {{ empresa.razon_social }} · {{ documento.fecha_emision }}
 1. El evento: {{ evento.nombre }}, {{ evento.lugar }}, {{ evento.fecha }}
-2. Stand propuesto: {{ stand.codigo }} · zona {{ stand.zona }} · {{ stand.tipo }} · {{ stand.area_m2 }} m²
-3. Paquete {{ paquete.nombre }} (o stand con beneficios estándar): [lista de beneficios: paquete.beneficios o stand.beneficios_estandar]
-4. Inversión: [tabla: concepto (paquete o stand) | precio aplicado | descuento | total final] en {{ moneda }}
+2. Stand(s) propuesto(s): {{ stand.codigo }} · zona {{ stand.zona }} · {{ stand.tipo }} · {{ stand.area_m2 }} m²
+3. Paquete {{ paquete.nombre }} (o stand con beneficios estándar): [lista: paquete.beneficios o stand.beneficios_estandar]
+4. Inversión: [tabla: concepto | precio aplicado | descuento | total final] en {{ moneda }}
 5. Condiciones comerciales: [bloque editable por el ejecutivo]
-   Vigencia de la propuesta: {{ condiciones.vigencia }}
-   Forma de pago: {{ condiciones.pago }}   (por definir con EMC)
+   Vigencia: {{ condiciones.vigencia }}    Forma de pago: {{ condiciones.pago }}
 6. Próximos pasos y contacto: {{ ejecutivo.nombre }} · {{ ejecutivo.whatsapp }} · {{ ejecutivo.correo }}
 ```
 
-### 6.5 Contrato (borrador, siempre con aprobación humana)
+### 6.4 Contrato (borrador, siempre con aprobación humana)
 
 ```
 MARCA DE AGUA: BORRADOR hasta aprobación
 CONTRATO DE PARTICIPACIÓN COMO EXPOSITOR · {{ documento.codigo }}
-Partes: {{ remitente.razon_social }} (NIT {{ remitente.nit }}; {{ remitente.datos_legales }}) y {{ empresa.razon_social }} (NIT {{ empresa.nit }}, representante: por definir)
-Objeto: stand {{ stand.codigo }}, paquete {{ paquete.nombre }}, evento {{ evento.nombre }}
+[bloque editable «partes»] {{ remitente.razon_social }} (NIT {{ remitente.nit }}; {{ remitente.datos_legales }}) y {{ empresa.razon_social }} (NIT {{ empresa.nit }}); representante: texto que completa quien genera el documento
+Objeto: stand(s) {{ stand.codigo }}, paquete {{ paquete.nombre }}, evento {{ evento.nombre }}
 Precio y forma de pago: {{ total.final }} {{ moneda }}; {{ condiciones.pago }}
-Vigencia, obligaciones de cada parte, cancelación y devoluciones, jurisdicción: [texto jurídico a cargo del asesor legal de EMC]
-Firmas: [espacios para ambas partes]
+[bloques de cláusulas con locked = true: vigencia, obligaciones de cada parte, cancelación y devoluciones, jurisdicción]
+Firmas: espacios para ambas partes
 ```
 
-### 6.6 Nutrición (texto plano)
+Las cláusulas las carga el administrador en la plantilla de contrato; sin ellas el sistema no genera ni envía contratos.
+
+### 6.5 Nutrición (texto plano)
 
 ```
 N1. Bloqueo expirado
 Asunto: Su stand fue liberado, ¿desea retomarlo?
 Estimado/a {{ contacto.nombre }}: el bloqueo temporal del stand {{ stand.codigo }} venció y el espacio volvió a estar disponible. Si todavía le interesa, puede volver a seleccionarlo en {{ sitio.url }} o escribir a {{ ejecutivo.nombre }} ({{ ejecutivo.whatsapp }}).
 
-N2. Seguimiento de invitación sin respuesta (una sola vez, a los 5 a 7 días)
+N2. Seguimiento de invitación sin respuesta (una sola vez, a los 5–7 días)
 Asunto: Seguimos a su disposición para la {{ evento.nombre }}
 Estimado/a {{ contacto.nombre }}: le escribimos nuevamente por la invitación a exponer. Si desea ver el plano y los paquetes, están en {{ sitio.url }}. {{ ejecutivo.nombre }} ({{ ejecutivo.whatsapp }}) puede atenderle.
 ```
 
-### 6.7 Correo de confirmación al cliente (texto plano, tras el formulario)
+### 6.6 Correo de confirmación al cliente (texto plano)
 
 ```
 Asunto: Recibimos su solicitud {{ documento.codigo }} — {{ evento.nombre }}
@@ -767,4 +612,8 @@ Esta solicitud está sujeta a validación y no constituye una venta confirmada.
 {{ remitente.razon_social }}
 ```
 
-Nota: este es el único correo transaccional con PDF adjunto que se envía de forma inmediata, porque responde a una solicitud directa del cliente; las invitaciones nunca llevan adjuntos.
+Es el único correo transaccional con PDF adjunto que sale sin aprobación; las invitaciones nunca llevan adjuntos.
+
+### 6.7 Invitación comercial (PDF de una hoja)
+
+Layout `invitacion`. Los paquetes, sus precios y el precio por m² vienen de los datos y no se editan en el texto. Bloques editables: `titulo_antes`, `titulo_despues`, `intro`, `seccion_paquetes`, `seccion_valor`, `valor_1_titulo`/`valor_1_texto`, `valor_2_titulo`/`valor_2_texto`, `valor_3_titulo`/`valor_3_texto`, `cta_titulo`/`cta_texto`. Su contenido inicial es el texto del layout `templates/layouts/expoinco/invitacion.html.j2`.

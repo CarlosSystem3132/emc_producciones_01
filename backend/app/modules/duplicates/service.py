@@ -6,8 +6,9 @@ normalizada (exacta o por similitud `pg_trgm` > umbral); NIT. El resultado va a
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any, cast
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -62,7 +63,8 @@ async def find_matches(
         select(Company, func.similarity(Company.normalized_name, normalized_name))
         .where(func.similarity(Company.normalized_name, normalized_name) > threshold)
     )
-    for company, sim in result.all():
+    # `Row` se comporta como tupla; el cast es solo de tipado estático.
+    for company, sim in cast(list[tuple[Company, Any]], result.all()):
         add(company, Decimal(str(round(float(sim), 3))), "nombre_similar")
 
     if tax_id:
@@ -171,7 +173,7 @@ async def resolve(
         raise validation_error({"action": "Acción no válida."})
 
     candidate.resolved_by = by_user
-    candidate.resolved_at = datetime.now(timezone.utc)
+    candidate.resolved_at = datetime.now(UTC)
     await write_audit(
         session, action="duplicado_resuelto", entity="duplicate_candidates",
         entity_id=candidate.id, actor_user_id=by_user,

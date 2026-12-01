@@ -4,7 +4,7 @@ El código del lead es `EMC-00001` (secuencia `lead_code_seq`, migración 0002).
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,7 +24,7 @@ STAGES = (
 async def next_lead_code(session: AsyncSession) -> str:
     """Siguiente código correlativo (EMC-00001)."""
     value = (await session.execute(text("SELECT nextval('lead_code_seq')"))).scalar()
-    return f"EMC-{int(value):05d}"
+    return f"EMC-{int(value or 0):05d}"
 
 
 async def create_lead(
@@ -48,7 +48,7 @@ async def create_lead(
         origin=origin,
         message=message,
         interest_level=interest_level,
-        last_activity_at=datetime.now(timezone.utc),
+        last_activity_at=datetime.now(UTC),
     )
     session.add(lead)
     await session.flush()
@@ -70,7 +70,7 @@ async def add_activity(
     system: bool = False,
 ) -> Activity:
     """Registra una actividad y refresca `last_activity_at` del lead."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     activity = Activity(
         lead_id=lead.id,
         user_id=None if system else user_id,
@@ -104,7 +104,7 @@ async def set_stage(
         raise validation_error({"reason": "Debes indicar el motivo del descarte."})
     previous = lead.stage
     lead.stage = stage
-    lead.last_activity_at = datetime.now(timezone.utc)
+    lead.last_activity_at = datetime.now(UTC)
     if stage == "descartado":
         lead.discard_reason = reason
     await write_audit(

@@ -10,6 +10,15 @@ from app.models.identity import Event, OrganizationSetting, User
 from app.models.inventory import Package, Stand, Zone
 from app.seeds.seed import run_all
 
+# Empresas de ejemplo de las semillas (las demás las crean las pruebas).
+SEEDED_COMPANIES = [
+    "Constructora Andes Verde S.R.L.",
+    "Urbanizaciones Valle Sereno S.A.",
+    "Distribuidora Ferro Sur Ltda.",
+    "Tecnología Domótica Inti S.R.L.",
+    "Marmolería Imperial S.A.",
+]
+
 
 async def test_seeds_idempotentes():
     primera = await run_all()
@@ -30,7 +39,11 @@ async def test_seeds_idempotentes():
             "usuarios": (await session.execute(
                 select(func.count()).select_from(User).where(User.email.in_(seeded_emails))
             )).scalar(),
-            "empresas": (await session.execute(select(func.count()).select_from(Company))).scalar(),
+            # Solo las empresas de ejemplo (otras pruebas crean empresas).
+            "empresas": (await session.execute(
+                select(func.count()).select_from(Company)
+                .where(Company.legal_name.in_(SEEDED_COMPANIES))
+            )).scalar(),
         }
     assert counts == {"zonas": 4, "stands": 52, "paquetes": 3,
                       "rubros": 26, "usuarios": 6, "empresas": 5}

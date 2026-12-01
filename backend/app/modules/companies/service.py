@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.audit import write_audit
 from app.core.errors import not_found, validation_error
 from app.models.commercial import Company, Contact
-from app.modules import duplicates as duplicates_module
+from app.modules.duplicates import service as duplicates_module
 from app.modules.outbound import service as outbound_service
 
 # Sufijos societarios que no distinguen una empresa (docs/04 §4).
@@ -26,15 +26,35 @@ _LEGAL_SUFFIXES = {
 _NOISE_CHARS = re.compile(r"[.,;:()\"']")
 
 
+def _pop_legal_suffixes(tokens: list[str]) -> list[str]:
+    """Quita los sufijos societarios del final, incluidos los con puntos.
+
+    «S.R.L.» llega tokenizado como ["s", "r", "l"]; el grupo se compone y se
+    elimina si forma un sufijo conocido («srl», «sa», «eirl»…).
+    """
+    while tokens:
+        if tokens[-1] in _LEGAL_SUFFIXES:
+            tokens.pop()
+            continue
+        if len(tokens[-1]) == 1 and tokens[-1].isalpha():
+            index = len(tokens) - 1
+            while index >= 0 and len(tokens[index]) == 1 and tokens[index].isalpha():
+                index -= 1
+            group = "".join(tokens[index + 1:]).lower()
+            if group in _LEGAL_SUFFIXES:
+                del tokens[index + 1:]
+                continue
+        break
+    return tokens
+
+
 def normalize_name(name: str) -> str:
     """Minúsculas, sin tildes, sin puntuación y sin sufijos societarios."""
     text = unicodedata.normalize("NFD", name.lower())
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")
     text = _NOISE_CHARS.sub(" ", text)
     tokens = [t for t in text.split() if t]
-    while tokens and tokens[-1] in _LEGAL_SUFFIXES:
-        tokens.pop()
-    return " ".join(tokens)
+    return " ".join(_pop_legal_suffixes(tokens))
 
 
 def normalize_phone(raw: str | None, region: str = "BO") -> str | None:
@@ -119,6 +139,41 @@ async def create_company(
         diff={"legal_name": legal_name, "origin": origin},
     )
     return company, candidates
+
+
+async def update_company(
+    session: AsyncSession,
+    company: Company,
+    data: dict[str, Any],
+    *,
+    by_user: uuid.UUID | None,
+) -> Company:
+    """Edita los datos administrativos de la empresa (docs/03 §3.3 «Formulario»)."""
+    diff: dict[str, Any] = {}
+    if "legal_name" in data and data["legal_name"]:
+        legal_name = str(data["legal_name"]).strip()
+        if not (2 <= len(legal_name) <= 150):
+            raise validation_error(
+                {"legal_name": "La razón social debe tener 2 a 150 caracteres."}
+            )
+        company.legal_name = legal_name
+        company.normalized_name = normalize_name(legal_name)
+        diff["legal_name"] = legal_name
+    for field in ("rubro_id", "country", "department", "city", "tax_id", "website",
+                  "status", "owner_executive_id"):
+        if field in data and data[field] is not None and getattr(company, field) != data[field]:
+            diff[field] = str(data[field])
+            setattr(company, field, data[field])
+    if "social" in data and data["social"] is not None:
+        company.social = data["social"]
+        diff["social"] = str(data["social"])
+    if diff:
+        await write_audit(
+            session, action="empresa_actualizada", entity="companies", entity_id=company.id,
+            actor_user_id=by_user, diff=diff,
+        )
+    await session.flush()
+    return company
 
 
 async def do_not_contact(

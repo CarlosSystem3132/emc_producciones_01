@@ -3,8 +3,9 @@
 API FastAPI + PostgreSQL (SQLAlchemy 2.0 async + Alembic). Stack definitivo: `docs/09`.
 Arquitectura y estructura: `docs/02` §1.4. Modelo de datos: `docs/04`.
 
-**Estado: Fase 0 (Fundamentos) implementada.** Sigue la **Fase 1 (núcleo comercial)**
-sin adelantar otras fases (`docs/09` §1).
+**Estado: Fase 0 (Fundamentos) y Fase 1 (núcleo comercial) implementadas.**
+Sigue la **Fase 2 (flujo público, panel del ejecutivo y n8n base)** sin adelantar
+otras fases (`docs/09` §1).
 
 ## Estructura
 
@@ -22,7 +23,20 @@ backend/
 │   ├── models/                # ORM por dominio: identity, inventory, commercial
 │   ├── modules/               # router → service → repository + esquemas Pydantic
 │   │   ├── auth/              # login, refresh rotativo, logout, /me, password/change
-│   │   ├── users/             # repositorio de usuarios (Fase 1 agrega endpoints)
+│   │   ├── users/             # usuarios y ejecutivos (CRUD, perfiles, desempeño)
+│   │   ├── assignment/        # asignación equitativa, carga e historial
+│   │   ├── settings/          # ajustes, rubros y evento
+│   │   ├── stands/            # máquina de estados, bloqueo atómico, inventario
+│   │   ├── packages/          # paquetes (CRUD con baja lógica)
+│   │   ├── pricing/           # regla de precio stand/paquete (§1.8)
+│   │   ├── companies/         # empresas y contactos, normalización, no-contactar
+│   │   ├── leads/             # oportunidades, actividades, etapas, descuentos
+│   │   ├── reservations/      # reservas, ventas y venta directa
+│   │   ├── imports/           # importación Excel/CSV con duplicados (AF-05)
+│   │   ├── duplicates/        # cola de duplicados (decide el administrador)
+│   │   ├── outbound/          # cola de envíos y lista de exclusión (AF-15)
+│   │   ├── notifications/     # notificaciones de panel con deduplicación
+│   │   ├── audit/             # auditoría (solo lectura para el administrador)
 │   │   ├── health/            # /health (sin base) y /ready (con base)
 │   │   └── internal/          # /v1/internal/* para n8n (X-Internal-Key)
 │   └── seeds/seed.py          # semillas idempotentes
@@ -84,8 +98,11 @@ Con Docker: definir `TEST_DATABASE_URL` hacia un PostgreSQL 16 con contrib. Sin 
 .venv/bin/pytest -q
 ```
 
-Las pruebas levantan PostgreSQL embebido en `.pgdata-test/`, aplican las migraciones,
-siembran datos y ejecutan los flujos completos por HTTP (sin red: transporte ASGI).
+Las pruebas levantan PostgreSQL embebido en `.pgdata-test/`, vacían el esquema,
+aplican las migraciones, siembran datos y ejecutan los flujos completos por HTTP
+(sin red: transporte ASGI). 68 pruebas funcionales: Fase 0 (autenticación, salud,
+interna, semillas) y Fase 1 (bloqueo atómico, permisos entre ejecutivos,
+importación, inventario, ventas, precios y auditoría).
 
 ## Endpoints de la Fase 0
 
@@ -99,6 +116,28 @@ siembran datos y ejecutan los flujos completos por HTTP (sin red: transporte ASG
 | GET | `/v1/auth/me` | Usuario autenticado |
 | POST | `/v1/auth/password/change` | Cambio de contraseña (revoca sesiones) |
 | GET | `/v1/internal/health` | Latido interno (exige `X-Internal-Key`) |
+
+## Endpoints de la Fase 1 (núcleo comercial)
+
+| Grupo | Rutas |
+|---|---|
+| Usuarios | `/v1/admin/users` (CRUD, `block`, `unblock`, `deactivate`, `reset-password`) |
+| Ejecutivos | `/v1/admin/executives` (carga y métricas, `profile`, `performance`) |
+| Asignación | `/v1/admin/assignment`, `POST /assignment/redistribute` |
+| Ajustes | `/v1/admin/settings/{key}`, `/rubros`, `/event` |
+| Inventario | `/v1/admin/stands` (CRUD, `transition`, `events`, `bulk-price`, `enable`/`disable`), `/zones`; `/v1/exec/stands` |
+| Paquetes | `/v1/admin/packages` (CRUD con baja lógica) |
+| Empresas | `/v1/admin/companies` (CRUD, `do-not-contact`, `bulk-reassign`); `/v1/exec/companies` (cartera propia, contactos) |
+| Oportunidades | `/v1/admin/leads` (lista, `reassign`); ficha en `/v1/admin/leads/{id}/*` y `/v1/exec/leads/{id}/*` (`activities`, `first-contact`, `stage`, `discard`, `items/{item}` descuentos) |
+| Reservas y ventas | `/v1/admin/reservations` (`sell`, `release`, `cancel`, `direct-sale`); `/v1/exec/stands/{id}/reserve`, `/v1/exec/reservations/{id}/*` |
+| Importación | `/v1/admin/imports` (carga, vista previa, `confirm`, `template/xlsx`, `errors`); `/v1/exec/imports` (cartera propia) |
+| Duplicados | `/v1/admin/duplicates` (`resolve`: `vincular`, `distinto`, `fusionar`, `revision`) |
+| Auditoría | `/v1/admin/audit` (filtros por entidad, acción y actor) |
+
+Las listas usan paginación por cursor (`items` + `next_cursor`, `core/pagination.py`).
+Las acciones de la ficha de la oportunidad se montan en ambos prefijos con un único
+código: el ejecutivo solo opera su cartera (validación en el servicio); el administrador,
+toda.
 
 Errores: `application/problem+json` con `code` estable
 (`invalid_credentials`, `account_locked`, `account_inactive`, `token_invalid`,
@@ -140,11 +179,34 @@ Los secretos viven SOLO en variables de entorno (AGENTS.md regla 9).
 8. **Auditoría:** `core/audit.py` escribe `audit_log` en la misma transacción que la
    operación (Fase 1 lo amplía a las transiciones de stand con `stand_events`).
 
-## Próxima fase (Fase 1 — núcleo comercial)
+## Decisiones de la Fase 1
 
-Migración de ajuste restante; usuarios y ejecutivos (CRUD); ajustes; zonas, stands y
-paquetes (CRUD); regla de precio stand/paquete (§1.8); máquina de estados con bloqueo
-atómico y servicio de liberación de bloqueos; venta directa; empresas y contactos;
-importación Excel con duplicados; asignación equitativa; auditoría completa.
-Criterio de salida: 10 intentos simultáneos sobre un stand dan 1 éxito; pruebas de
-permisos entre ejecutivos pasan; 5 empresas importadas.
+1. **Roles (corrección):** `require_roles` acepta al rol requerido y a `admin` (autoridad
+   máxima); antes el guardián estaba invertido y cualquier rol pasaba las rutas de
+   administración. Cubierto por pruebas negativas.
+2. **Importación (AF-05):** las filas posibles duplicadas crean la empresa en estado
+   `sugerida` y su par en `duplicate_candidates` (la tabla exige ambas empresas);
+   el administrador resuelve (`vincular`/`distinto`/`fusionar`/`revision`) y nunca se
+   fusiona solo. La clasificación de rubros con IA queda para la Fase 4 (`import_classify`)
+   y las filas sin rubro reconocido no crean rubros nuevos.
+3. **Normalización de razón social (corrección):** «S.R.L.», «S.A.»… se eliminan también
+   con puntos intermedios (antes «S.R.L.» quedaba como «s r l» y no coincidía).
+4. **Venta directa (corrección):** cada línea de precio se empareja con su stand por id
+   (antes se zipeaban listas con ordenes distintos y los precios podían cruzarse).
+5. **Descuentos:** el ejecutivo aplica hasta su tope (`discount.exec_max_pct`, por
+   defecto 0); sobre el tope lo aplica solo el administrador (el flujo de «solicitud de
+   aprobación» llega con la entidad `approvals` de `docs/04` §1.5, fase posterior).
+6. **Cambios de estado manuales:** exigen motivo (`docs/03` §3.10); las transiciones del
+   sistema (reserva, expiración) llevan su motivo interno.
+7. **Pruebas:** el esquema de la base de pruebas se vacía en cada ejecución para que la
+   corrida sea determinista (el PostgreSQL embebido se reutiliza).
+8. **`python-multipart`:** nueva dependencia de ejecución (carga de archivos de importación).
+
+## Próxima fase (Fase 2 — flujo público, panel del ejecutivo y n8n base)
+
+Plano conectado, formulario y bloqueo (`/v1/public/*` con Turnstile y límite de tasa),
+constancia PDF, flujo WhatsApp, avisos, panel del ejecutivo, panel administrador básico,
+chat con preguntas frecuentes; endpoints internos restantes y workflows `holds_timer`,
+`holds_sweep`, `dispatch_outbound`, `health_check`, `error_notify`. Criterio de salida:
+salida a producción; un cliente de prueba completa el flujo y recibe el correo enviado
+por n8n; bloqueo liberado sin intervención aunque n8n estuviera detenido.

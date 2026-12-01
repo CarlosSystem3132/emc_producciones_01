@@ -57,10 +57,11 @@ async def pick_executive(session: AsyncSession) -> User | None:
         )).scalar()
         last_lead[user.id] = newest
 
-    def sort_key(item):
+    def sort_key(item: tuple[User, ExecutiveProfile]) -> tuple[int, datetime]:
         user, _ = item
         # Menor carga primero; en empate, último lead más antiguo (None = nunca recibió).
-        return (loads[user.id], last_lead[user.id] or datetime.min)
+        newest = last_lead[user.id]
+        return (loads[user.id], newest if isinstance(newest, datetime) else datetime.min)
 
     candidates.sort(key=sort_key)
     return candidates[0][0]

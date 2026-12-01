@@ -6,7 +6,7 @@ de id con operación condicional; si uno no está disponible, no se registra nad
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy import select, update
@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import write_audit
 from app.core.errors import conflict, forbidden, not_found, validation_error
-from app.models.commercial import Company, Lead, LeadItem, Reservation
+from app.models.commercial import Company, DuplicateCandidate, Lead, LeadItem, Reservation
 from app.models.identity import User
 from app.models.inventory import Package, Stand
 from app.modules.companies import service as companies_service
@@ -24,7 +24,7 @@ from app.modules.pricing.service import SolicitudItem
 from app.modules.stands.service import Actor, record_transition, transition_stand
 
 
-def _require_owns_lead(user, lead: Lead) -> None:
+def _require_owns_lead(user: User, lead: Lead) -> None:
     """El ejecutivo solo opera sobre su cartera (docs/04 §5)."""
     if user.role != "admin" and lead.executive_id != user.id:
         raise forbidden("Esta oportunidad pertenece a otro ejecutivo.")
@@ -35,7 +35,7 @@ async def reserve_stand(
     *,
     stand_id: uuid.UUID,
     lead_id: uuid.UUID,
-    user,
+    user: User,
 ) -> Reservation:
     """Reserva un stand para una oportunidad propia (AF-13 «Reservar»)."""
     lead = await session.get(Lead, lead_id)
@@ -91,7 +91,7 @@ async def sell(
     session: AsyncSession,
     *,
     reservation_id: uuid.UUID,
-    user,
+    user: User,
     total_amount: Decimal | None = None,
     manual_reason: str = "",
     advance_amount: Decimal | None = None,
@@ -104,8 +104,12 @@ async def sell(
     if reservation is None or reservation.status != "reservado":
         raise conflict("reservation_not_active", "La reserva no está activa.")
     lead = await session.get(Lead, reservation.lead_id)
+    if lead is None:
+        raise not_found("La oportunidad no existe.")
     _require_owns_lead(user, lead)
     stand = await session.get(Stand, reservation.stand_id, with_for_update=True)
+    if stand is None:
+        raise not_found("El stand no existe.")
 
     expected = reservation.total_amount or Decimal("0")
     if total_amount is None:
@@ -124,7 +128,7 @@ async def sell(
         reason="venta", lead_id=reservation.lead_id,
     )
     reservation.status = "vendido"
-    reservation.sold_at = datetime.now(timezone.utc)
+    reservation.sold_at = datetime.now(UTC)
     reservation.total_amount = total_amount
     reservation.advance_amount = advance_amount
     reservation.proof_key = proof_key
@@ -158,7 +162,7 @@ async def release(
     session: AsyncSession,
     *,
     reservation_id: uuid.UUID,
-    user,
+    user: User,
     reason: str,
     lead_target_stage: str = "descartado",
 ) -> None:
@@ -169,8 +173,12 @@ async def release(
     if reservation is None or reservation.status != "reservado":
         raise conflict("reservation_not_active", "La reserva no está activa.")
     lead = await session.get(Lead, reservation.lead_id)
+    if lead is None:
+        raise not_found("La oportunidad no existe.")
     _require_owns_lead(user, lead)
     stand = await session.get(Stand, reservation.stand_id, with_for_update=True)
+    if stand is None:
+        raise not_found("El stand no existe.")
 
     await transition_stand(
         session, stand, "disponible", Actor.from_user(user),
@@ -198,6 +206,8 @@ async def release_lead_reservations(
     count = 0
     for reservation in result.scalars().all():
         stand = await session.get(Stand, reservation.stand_id, with_for_update=True)
+        if stand is None:
+            continue
         await record_transition(
             session, stand, stand.status, "disponible", actor,
             reason=reason, lead_id=lead.id,
@@ -211,7 +221,7 @@ async def cancel_sale(
     session: AsyncSession,
     *,
     reservation_id: uuid.UUID,
-    user,
+    user: User,
     reason: str,
     lead_target_stage: str = "negociacion",
 ) -> None:
@@ -224,7 +234,11 @@ async def cancel_sale(
     if reservation is None or reservation.status != "vendido":
         raise conflict("reservation_not_sold", "La reserva no está vendida.")
     lead = await session.get(Lead, reservation.lead_id)
+    if lead is None:
+        raise not_found("La oportunidad no existe.")
     stand = await session.get(Stand, reservation.stand_id, with_for_update=True)
+    if stand is None:
+        raise not_found("El stand no existe.")
 
     await transition_stand(
         session, stand, "disponible", Actor.from_user(user),
@@ -243,7 +257,7 @@ async def cancel_sale(
 async def direct_sale(
     session: AsyncSession,
     *,
-    user,
+    user: User,
     payload: dict,
 ) -> dict:
     """Venta directa del administrador (AF-13): todo o nada, auditado.
@@ -260,7 +274,7 @@ async def direct_sale(
         company = await session.get(Company, uuid.UUID(str(company_data["id"])))
         if company is None:
             raise not_found("La empresa no existe.")
-        duplicates = []
+        duplicates: list[DuplicateCandidate] = []
     else:
         company, duplicates = await companies_service.create_company(
             session,
@@ -322,8 +336,12 @@ async def direct_sale(
         stage="vendido",
         message="Venta directa registrada por el administrador.",
     )
-    now = datetime.now(timezone.utc)
-    for linea, stand in zip(calculo.lineas, stands):
+    now = datetime.now(UTC)
+    # Cada stand se empareja con SU línea de precio por id (no por posición):
+    # `calculo.lineas` viene ordenado por código y `stands` por id.
+    lineas_por_stand = {linea.stand.id: linea for linea in calculo.lineas}
+    for stand in stands:
+        linea = lineas_por_stand[stand.id]
         # Toma condicional del stand (patrón atómico de docs/02 §3): sin este
         # UPDATE, dos ventas directas simultáneas podrían vender el mismo stand.
         result = await session.execute(

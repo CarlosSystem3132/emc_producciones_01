@@ -13,11 +13,12 @@ from app.core.errors import forbidden, token_invalid
 from app.models.identity import User
 from app.modules.users.repository import UserRepository
 
-# `admin` hereda los permisos de las demás funciones por ser la autoridad máxima.
+# Roles que satisfacen cada requisito: `admin` es la autoridad máxima y hereda
+# el acceso de las demás funciones (docs/04 §5).
 ROLE_ORDER: dict[str, set[str]] = {
-    "admin": {"admin", "ejecutivo", "presidencia"},
-    "ejecutivo": {"ejecutivo"},
-    "presidencia": {"presidencia"},
+    "admin": {"admin"},
+    "ejecutivo": {"admin", "ejecutivo"},
+    "presidencia": {"admin", "presidencia"},
 }
 
 

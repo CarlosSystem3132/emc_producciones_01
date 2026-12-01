@@ -6,7 +6,6 @@ alcance de la redistribución y alerta al administrador (AF-12, docs/04 §3.7).
 
 import secrets
 import uuid
-from datetime import datetime, timezone
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -146,10 +145,36 @@ async def reset_password(
 async def update_profile(
     session: AsyncSession, user: User, data: dict, *, by_user: uuid.UUID | None
 ) -> ExecutiveProfile | None:
-    """Actualiza el perfil del ejecutivo (el WhatsApp se valida antes de cambiar)."""
+    """Actualiza el perfil del ejecutivo (el WhatsApp se valida antes de cambiar).
+
+    Si el usuario es ejecutivo y aún no tiene perfil, lo crea (exige WhatsApp).
+    """
     profile = await session.get(ExecutiveProfile, user.id)
     if profile is None:
-        raise not_found("El usuario no tiene perfil de ejecutivo.")
+        if user.role != "ejecutivo":
+            raise not_found("El usuario no tiene perfil de ejecutivo.")
+        from app.modules.companies.service import normalize_phone
+
+        normalized = normalize_phone(data.get("whatsapp_e164"))
+        if normalized is None:
+            raise validation_error({"whatsapp_e164": "WhatsApp inválido (requiere prefijo)."})
+        profile = ExecutiveProfile(
+            user_id=user.id,
+            display_name=(data.get("display_name") or user.full_name).strip(),
+            job_title=data.get("job_title") or "",
+            experience=data.get("experience") or "",
+            whatsapp_e164=normalized,
+            public_email=data.get("public_email") or None,
+            accepts_assignments=bool(data.get("accepts_assignments", True)),
+            sales_goal=data.get("sales_goal"),
+        )
+        session.add(profile)
+        await session.flush()
+        await write_audit(
+            session, action="perfil_actualizado", entity="users", entity_id=user.id,
+            actor_user_id=by_user,
+        )
+        return profile
     from app.modules.companies.service import normalize_phone
 
     if "whatsapp_e164" in data:

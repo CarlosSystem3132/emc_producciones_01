@@ -11,7 +11,8 @@ Reglas duras:
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,7 +21,7 @@ from app.core.audit import write_audit
 from app.core.errors import AppError, conflict, forbidden, validation_error
 from app.models.commercial import Lead
 from app.models.identity import User
-from app.models.inventory import Stand, StandEvent
+from app.models.inventory import Stand, StandEvent, Zone
 from app.modules.notifications.service import notify
 from app.modules.outbound.service import queue_message
 from app.modules.settings.service import get_setting
@@ -166,7 +167,7 @@ async def hold_stands(
         if not stand.enabled:
             raise conflict("stand_disabled", f"El stand {stand.code} está inhabilitado.")
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         prior_status = stand.status
         if stand.status == "bloqueado_temporal" and stand.hold_expires_at is not None \
                 and stand.hold_expires_at <= now:
@@ -219,7 +220,7 @@ async def release_expired_holds(session: AsyncSession) -> int:
     Por cada uno: estado → Disponible, evento de expiración, correo N1 en cola
     (idempotente) y notificación al ejecutivo. Devuelve la cantidad liberada.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     result = await session.execute(
         select(Stand)
         .where(Stand.status == "bloqueado_temporal", Stand.hold_expires_at <= now)
@@ -283,6 +284,138 @@ async def _queue_n1(
         body=body,
         idempotency_key=f"N1:{lead.id}:{stand.id}",
     )
+
+
+async def create_stand(
+    session: AsyncSession,
+    *,
+    data: dict,
+    actor: Actor,
+) -> Stand:
+    """Crea un stand (docs/03 §3.10 «Crear stand»). El precio nunca se inventa: llega del formulario."""
+    code = (data.get("code") or "").strip()
+    if not code:
+        raise validation_error({"code": "El código es obligatorio."})
+    if data["price_per_m2"] <= 0 or (data.get("area_m2") or 9) <= 0:
+        raise validation_error({"price_per_m2": "El precio y el área deben ser mayores que cero."})
+    zone = await session.get(Zone, data["zone_id"])
+    if zone is None:
+        raise validation_error({"zone_id": "La zona no existe."})
+    existing = (await session.execute(
+        select(Stand).where(Stand.code == code)
+    )).scalar_one_or_none()
+    if existing is not None:
+        raise conflict("stand_exists", f"Ya existe un stand con el código {code}.")
+    stand = Stand(
+        code=code,
+        zone_id=data["zone_id"],
+        type=data["type"],
+        area_m2=data.get("area_m2") or 9,
+        price_per_m2=data["price_per_m2"],
+        currency=data.get("currency") or "USD",
+        map_ref=data.get("map_ref") or {},
+        notes=data.get("notes") or "",
+        status="disponible",
+        enabled=True,
+    )
+    session.add(stand)
+    await session.flush()
+    await write_audit(
+        session, action="stand_creado", entity="stands", entity_id=stand.id,
+        actor_user_id=actor.user_id, actor_kind=actor.kind,
+        diff={"code": stand.code, "price_per_m2": str(stand.price_per_m2)},
+    )
+    return stand
+
+
+async def update_stand(
+    session: AsyncSession,
+    stand: Stand,
+    *,
+    data: dict,
+    actor: Actor,
+) -> Stand:
+    """Edita un stand. El precio nuevo no altera lo ya ofrecido (`price_snapshot`)."""
+    allowed = ("code", "zone_id", "type", "area_m2", "price_per_m2", "map_ref", "notes")
+    for numeric in ("area_m2", "price_per_m2"):
+        if data.get(numeric) is not None and data[numeric] <= 0:
+            raise validation_error({numeric: "Debe ser mayor que cero."})
+    diff: dict = {}
+    for field in allowed:
+        if field in data and data[field] is not None:
+            previous = getattr(stand, field)
+            if previous != data[field]:
+                setattr(stand, field, data[field])
+                diff[field] = str(data[field])
+    if diff:
+        await write_audit(
+            session, action="stand_actualizado", entity="stands", entity_id=stand.id,
+            actor_user_id=actor.user_id, actor_kind=actor.kind, diff=diff,
+        )
+    await session.flush()
+    return stand
+
+
+async def set_enabled(
+    session: AsyncSession,
+    stand: Stand,
+    *,
+    enabled: bool,
+    actor: Actor,
+) -> Stand:
+    """Inhabilita/habilita el stand para la venta (no con reserva activa)."""
+    from app.models.commercial import Reservation
+
+    if not enabled:
+        active = (await session.execute(
+            select(Reservation.id).where(
+                Reservation.stand_id == stand.id,
+                Reservation.status.in_(("reservado", "vendido")),
+            ).limit(1)
+        )).scalar_one_or_none()
+        if active is not None or stand.status in ("reservado", "vendido"):
+            raise conflict(
+                "stand_has_reservation",
+                f"El stand {stand.code} tiene una reserva o venta activa.",
+            )
+    stand.enabled = enabled
+    await write_audit(
+        session, action="stand_inhabilitado" if not enabled else "stand_habilitado",
+        entity="stands", entity_id=stand.id,
+        actor_user_id=actor.user_id, actor_kind=actor.kind,
+    )
+    await session.flush()
+    return stand
+
+
+async def bulk_price(
+    session: AsyncSession,
+    stand_ids: list[uuid.UUID],
+    *,
+    price_per_m2: Decimal,
+    actor: Actor,
+    dry_run: bool = False,
+) -> list[Stand]:
+    """Ajuste masivo del precio por m² (con vista previa si `dry_run`)."""
+    if price_per_m2 <= 0:
+        raise validation_error({"price_per_m2": "El precio debe ser mayor que cero."})
+    stands: list[Stand] = []
+    for stand_id in sorted(set(stand_ids), key=str):
+        stand = await session.get(Stand, stand_id)
+        if stand is None:
+            raise conflict("stand_not_found", "Uno de los stands no existe.")
+        stands.append(stand)
+    if dry_run:
+        return stands
+    for stand in stands:
+        stand.price_per_m2 = price_per_m2
+    await write_audit(
+        session, action="stand_precio_masivo", entity="stands",
+        actor_user_id=actor.user_id, actor_kind=actor.kind,
+        diff={"stands": [s.code for s in stands], "price_per_m2": str(price_per_m2)},
+    )
+    await session.flush()
+    return stands
 
 
 async def assert_transition_possible(from_status: str, to_status: str) -> None:

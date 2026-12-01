@@ -9,7 +9,9 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
+    Computed,
     DateTime,
     ForeignKey,
     Index,
@@ -18,11 +20,11 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
-from app.models.base import TimestampsMixin, UUIDPkMixin
+from app.models.base import TimestampsMixin, TimestampsOnlyMixin
 
 
 class OutboundMessage(TimestampsMixin, Base):
@@ -87,3 +89,97 @@ class Notification(TimestampsMixin, Base):
     dedup_key: Mapped[str | None] = mapped_column(String(200), unique=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Conversation(TimestampsMixin, Base):
+    """Sesión del chat de atención (AF-09; sin LLM en la Fase 2: solo FAQ)."""
+
+    __tablename__ = "conversations"
+    __table_args__ = (
+        Index("ix_conversations_session", "session_id"),
+        CheckConstraint("status IN ('abierta','derivada','cerrada')", name="ck_conversations_status"),
+    )
+
+    session_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("leads.id", ondelete="SET NULL")
+    )
+    intent: Mapped[str] = mapped_column(String(40), nullable=False, server_default="")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="abierta")
+
+
+class ChatMessage(TimestampsMixin, Base):
+    """Mensaje del chat (usuario, asistente o sistema)."""
+
+    __tablename__ = "chat_messages"
+    __table_args__ = (
+        CheckConstraint("role IN ('usuario','asistente','sistema')", name="ck_chat_messages_role"),
+    )
+
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False
+    )
+    role: Mapped[str] = mapped_column(String(20), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    provider: Mapped[str | None] = mapped_column(String(40))
+    model: Mapped[str | None] = mapped_column(String(80))
+    tokens: Mapped[int | None] = mapped_column(Integer)
+
+
+class FaqItem(TimestampsMixin, Base):
+    """Pregunta frecuente con búsqueda de texto completo en español (AF-09)."""
+
+    __tablename__ = "faq_items"
+    __table_args__ = (Index("ix_faq_items_search", "search", postgresql_using="gin"),)
+
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    answer: Mapped[str] = mapped_column(Text, nullable=False)
+    keywords: Mapped[list] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
+    language: Mapped[str] = mapped_column(String(10), nullable=False, server_default="es")
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    search: Mapped[object | None] = mapped_column(
+        TSVECTOR(),
+        Computed(
+            "to_tsvector('spanish', coalesce(question, '') || ' ' || coalesce(answer, ''))",
+            persisted=True,
+        ),
+    )
+
+
+class Announcement(TimestampsMixin, Base):
+    """Comunicado del panel (todos los roles o un ejecutivo; AF-16)."""
+
+    __tablename__ = "announcements"
+    __table_args__ = (
+        CheckConstraint("audience IN ('todos','ejecutivo')", name="ck_announcements_audience"),
+        CheckConstraint("priority IN ('normal','alta')", name="ck_announcements_priority"),
+    )
+
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    audience: Mapped[str] = mapped_column(String(20), nullable=False)
+    audience_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    priority: Mapped[str] = mapped_column(String(10), nullable=False, server_default="normal")
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    published_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+
+class AnnouncementRead(Base):
+    """Lectura de un comunicado (PK compuesta, sin timestamps)."""
+
+    __tablename__ = "announcement_reads"
+
+    announcement_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("announcements.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    read_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

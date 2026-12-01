@@ -36,15 +36,42 @@ def database_url() -> Iterator[str]:
 
 @pytest.fixture(scope="session")
 def prepared_database(database_url: str) -> str:
-    """Aplica las migraciones sobre la base de pruebas antes de cualquier test."""
+    """Esquema limpio + migraciones antes de la primera prueba.
+
+    La base de pruebas persiste entre ejecuciones (el PostgreSQL embebido se
+    reutiliza); se vacía el esquema para que cada corrida sea determinista.
+    """
     os.environ["DATABASE_URL"] = database_url
     from app.core.config import get_settings
 
     get_settings.cache_clear()
+    _reset_schema(database_url)
     cfg = AlembicConfig(str(BACKEND_DIR / "alembic.ini"))
     cfg.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
     command.upgrade(cfg, "head")
     return database_url
+
+
+def _reset_schema(url: str) -> None:
+    """Vacía el esquema `public` (solo material de pruebas)."""
+    import asyncio
+
+    import asyncpg
+    from sqlalchemy.engine import make_url
+
+    parsed = make_url(url)
+
+    async def _run() -> None:
+        conn = await asyncpg.connect(
+            host=parsed.host, port=parsed.port or 5432,
+            user=parsed.username, database=parsed.database,
+        )
+        try:
+            await conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public;")
+        finally:
+            await conn.close()
+
+    asyncio.run(_run())
 
 
 @pytest.fixture(scope="session", autouse=True)

@@ -1,4 +1,4 @@
-# Plataforma Comercial EMC — dependencias de ejecución (Fase 0)
+# Plataforma Comercial EMC — dependencias de ejecución
 # Python 3.12 · docs/09 (stack definitivo)
 fastapi>=0.115,<1
 uvicorn[standard]>=0.32
@@ -12,4 +12,5 @@ argon2-cffi>=23.1
 PyJWT>=2.10
 structlog>=24.4
 openpyxl>=3.1
+python-multipart>=0.0.9
 phonenumbers>=8.13

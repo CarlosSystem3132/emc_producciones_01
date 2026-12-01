@@ -71,12 +71,14 @@ def calcular(items: list[SolicitudItem], currency: str = "USD") -> CalculoPrecio
     for item in sueltas:
         precio = stand_price(item.stand)
         resultado.lineas.append(_linea(item, None, None, precio, precio, currency))
-    for package_id, grupo in grupos.items():
+    for grupo in grupos.values():
         package = grupo[0].package
+        if package is None:  # no ocurre: los grupos solo llevan items con paquete
+            continue
         resultado.lineas.extend(_linea_paquete(grupo, package, currency))
 
-    resultado.lineas.sort(key=lambda l: l.stand.code)
-    resultado.total = sum((l.total for l in resultado.lineas), Decimal("0"))
+    resultado.lineas.sort(key=lambda linea: linea.stand.code)
+    resultado.total = sum((linea.total for linea in resultado.lineas), Decimal("0"))
     return resultado
 
 

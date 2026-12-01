@@ -16,7 +16,16 @@ from app.models.commercial import (
     Rubro,
     SuppressionList,
 )
-from app.models.communication import Notification, OutboundMessage
+from app.models.communication import (
+    Announcement,
+    AnnouncementRead,
+    ChatMessage,
+    Conversation,
+    FaqItem,
+    Notification,
+    OutboundMessage,
+)
+from app.models.documents import Document, Layout, Template, TemplateVersion
 from app.models.identity import (
     AuditLog,
     Event,

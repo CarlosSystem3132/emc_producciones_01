@@ -7,9 +7,11 @@ La API SOLO arma mensajes y los deja `en_cola`; el envío lo hace n8n
 
 import uuid
 from datetime import datetime
+from typing import cast
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.commercial import Company, SuppressionList
@@ -114,7 +116,7 @@ async def cancel_pending(
     if company_id is not None:
         stmt = stmt.where(OutboundMessage.company_id == company_id)
     result = await session.execute(stmt)
-    return result.rowcount or 0
+    return cast(CursorResult, result).rowcount or 0
 
 
 async def mark_suppressed(
@@ -147,4 +149,4 @@ async def remove_suppressed(session: AsyncSession, entry_id: uuid.UUID) -> bool:
     result = await session.execute(
         delete(SuppressionList).where(SuppressionList.id == entry_id)
     )
-    return bool(result.rowcount)
+    return bool(cast(CursorResult, result).rowcount)

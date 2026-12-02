@@ -1,0 +1,11 @@
+---
+/**
+ * Ejecutivos (docs/03 §5, solo lectura).
+ */
+import PanelLayout from '../../../layouts/PanelLayout.astro';
+import PresidenciaEjecutivos from '../../../components/panel/PresidenciaEjecutivos.tsx';
+---
+
+<PanelLayout title="Ejecutivos" section="Ejecutivos" active="ejecutivos">
+  <PresidenciaEjecutivos client:load />
+</PanelLayout>

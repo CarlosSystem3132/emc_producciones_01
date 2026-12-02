@@ -1,0 +1,11 @@
+---
+/**
+ * Chat y FAQ.
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import AdminFaq from '../../components/panel/AdminFaq.tsx';
+---
+
+<PanelLayout title="Chat y FAQ" section="Chat y FAQ" active="faq">
+  <AdminFaq client:load />
+</PanelLayout>

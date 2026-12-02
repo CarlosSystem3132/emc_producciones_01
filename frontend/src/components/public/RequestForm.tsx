@@ -25,9 +25,8 @@ import type {
   PublicStand,
   RequestIn,
   RequestOut,
-  Selection,
 } from '../../lib/types';
-import { computeTotal, setPackage } from '../../lib/selection';
+import { computeTotal, setPackage, type Selection } from '../../lib/selection';
 import ConfirmationPanel from './ConfirmationPanel';
 import TurnstileWidget from './TurnstileWidget';
 

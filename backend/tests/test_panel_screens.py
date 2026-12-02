@@ -145,6 +145,15 @@ async def test_presidencia_dashboard_y_ranking(client):
     assert body["ocupacion"]["total"] == 52
     assert isinstance(body["ranking_ejecutivos"], list)
     assert all("monto_vendido" in e for e in body["ranking_ejecutivos"])
+    # Detalle de ventas (§5): los desgloses suman el monto vendido.
+    detalle = body["ventas_detalle"]
+    assert all(k in detalle for k in ("por_paquete", "por_rubro", "proyeccion"))
+    assert round(sum(p["monto"] for p in detalle["por_paquete"]), 2) == round(
+        body["ventas"]["monto_vendido"], 2
+    )
+    assert round(sum(r["monto"] for r in detalle["por_rubro"]), 2) == round(
+        body["ventas"]["monto_vendido"], 2
+    )
 
     resp = await client.get("/v1/presidencia/executives", headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 200
@@ -168,4 +177,63 @@ async def test_ejecutivo_no_accede_a_presidencia(client):
     email = await create_executive()
     token = await _token(client, email)
     resp = await client.get("/v1/presidencia/dashboard", headers={"Authorization": f"Bearer {token}"})
+    assert resp.status_code == 403
+
+
+# --- Mis reportes (docs/03 §4.10) -------------------------------------------
+
+async def test_reportes_del_ejecutivo(client):
+    """Solo la cartera propia; los filtros de fecha acotan el rango."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.models.commercial import Activity
+
+    email = await create_executive()
+    async with session_scope() as session:
+        exec_id = (await session.execute(
+            select(User.id).where(User.email == email)
+        )).scalar_one()
+    company_id = await create_company(owner_id=exec_id)
+    lead_id = await create_lead(company_id, executive_id=exec_id)
+    async with session_scope() as session:
+        session.add(Activity(
+            lead_id=lead_id, user_id=exec_id, type="llamada",
+            summary="Llamada de prueba", occurred_at=datetime.now(UTC),
+        ))
+
+    # Lead ajeno: no debe aparecer en los reportes de este ejecutivo.
+    other = await create_executive()
+    async with session_scope() as session:
+        other_id = (await session.execute(
+            select(User.id).where(User.email == other)
+        )).scalar_one()
+    await create_lead(await create_company(owner_id=other_id), executive_id=other_id)
+
+    token = await _token(client, email)
+    resp = await client.get("/v1/exec/reports", headers={"Authorization": f"Bearer {token}"})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["ocupacion"]["total"] == 52
+    assert body["oportunidades_por_etapa"].get("nuevo") == 1
+    assert sum(body["oportunidades_por_etapa"].values()) == 1
+    assert body["actividad"]["total"] == 1
+    assert body["ventas"]["cantidad"] == 0
+    assert body["progreso"]["vendido"] == 0
+
+    # Filtro de fecha futuro: no incluye nada del rango.
+    tomorrow = (datetime.now(UTC) + timedelta(days=1)).date().isoformat()
+    resp = await client.get(
+        f"/v1/exec/reports?desde={tomorrow}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 200
+    assert sum(resp.json()["oportunidades_por_etapa"].values()) == 0
+    assert resp.json()["actividad"]["total"] == 0
+
+
+async def test_reportes_excluyen_a_presidencia(client):
+    """«Mis reportes» es del ejecutivo; Presidencia no accede (§5 solo lectura)."""
+    resp = await login(client, "presidencia@emc.example", "Presi#Emc2027")
+    token = resp.json()["access_token"]
+    resp = await client.get("/v1/exec/reports", headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 403

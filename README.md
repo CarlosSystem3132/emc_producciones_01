@@ -23,6 +23,8 @@ docs/
   07-diseno-de-plantillas.md                diseño EXPOINCO, variables, bloques y render PDF
   08-entornos-y-despliegue.md               local, Render, Neon, Northflank (n8n), R2, Hostinger, variables
   09-plan-de-desarrollo.md                  stack definitivo y plan por fases
+  10-bitacora-de-desarrollo.md              registro cronológico de avances
+  11-informe-fase-2-y-despliegue-docker.md  informe de la Fase 2, sincronización de stands y guía Docker
   data/stands-52.json                       inventario de los 52 stands (para las semillas)
 design/
   EXPOINCO_PLANTILLA.html                   HTML de diseño original del dueño (referencia inmutable)
@@ -32,7 +34,7 @@ templates/
   layouts/expoinco/                         layouts: membrete, invitación comercial, CSS, fuentes, logo, iconos
 backend/                                    API FastAPI (Fases 0–2; ver backend/README.md)
 n8n/                                        workflows de automatización (Fase 2)
-frontend/                                   sitio público Astro: plano conectado y solicitud (Fase 2)
+frontend/                                   sitio público Astro + paneles (Fase 2)
 docker-compose.yml, render.yaml             entorno local y blueprint de despliegue
 ```
 

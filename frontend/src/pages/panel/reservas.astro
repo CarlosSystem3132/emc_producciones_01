@@ -1,0 +1,11 @@
+---
+/**
+ * Reservas y ventas.
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import AdminReservas from '../../components/panel/AdminReservas.tsx';
+---
+
+<PanelLayout title="Reservas y ventas" section="Reservas y ventas" active="reservas">
+  <AdminReservas client:load />
+</PanelLayout>

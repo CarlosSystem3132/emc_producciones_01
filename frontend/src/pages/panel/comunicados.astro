@@ -1,0 +1,11 @@
+---
+/**
+ * Comunicados.
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import AdminComunicados from '../../components/panel/AdminComunicados.tsx';
+---
+
+<PanelLayout title="Comunicados" section="Comunicados" active="comunicados">
+  <AdminComunicados client:load />
+</PanelLayout>

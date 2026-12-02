@@ -4,17 +4,17 @@ Una sola lógica para ambos paneles: ocupación, meta, ventas, embudo, leads
 nuevos, carga por ejecutivo y gráficos. Solo lectura sobre la base.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.commercial import Company, Lead, Reservation
+from app.models.commercial import Activity, Company, Lead, Reservation, Rubro
 from app.models.communication import Notification
-from app.models.identity import ExecutiveProfile, User
-from app.models.inventory import Stand, Zone
+from app.models.identity import Event, ExecutiveProfile, User
+from app.models.inventory import Package, Stand, Zone
 from app.modules.assignment.service import OPEN_STAGES
 
 
@@ -72,6 +72,76 @@ async def sales(session: AsyncSession) -> dict[str, Any]:
         "monto_vendido": float(Decimal(str(row[0]))),
         "anticipos": float(Decimal(str(row[1]))),
     }
+
+
+async def sales_breakdown(session: AsyncSession) -> dict[str, Any]:
+    """Ventas por paquete y por rubro + proyección lineal al evento (§5 «Ventas»).
+
+    Los desgloses suman el mismo `monto_vendido` (cada fila de reserva aporta
+    su `total_amount`). La proyección es lineal simple desde la primera venta
+    registrada hasta la fecha del evento.
+    """
+    by_package_rows = (await session.execute(
+        select(
+            func.coalesce(Package.name, "Solo stand"),
+            func.count(Reservation.id),
+            func.coalesce(func.sum(Reservation.total_amount), 0),
+        )
+        .outerjoin(Package, Package.id == Reservation.package_id)
+        .where(Reservation.status == "vendido")
+        .group_by(Package.name)
+        .order_by(func.sum(Reservation.total_amount).desc())
+    )).all()
+    por_paquete = [
+        {"paquete": str(name), "ventas": int(count), "monto": float(Decimal(str(total)))}
+        for name, count, total in by_package_rows
+    ]
+
+    by_rubro_rows = (await session.execute(
+        select(
+            Rubro.name,
+            func.count(Reservation.id),
+            func.coalesce(func.sum(Reservation.total_amount), 0),
+        )
+        .join(Lead, Lead.id == Reservation.lead_id)
+        .join(Company, Company.id == Lead.company_id)
+        .outerjoin(Rubro, Rubro.id == Company.rubro_id)
+        .where(Reservation.status == "vendido")
+        .group_by(Rubro.name)
+        .order_by(func.sum(Reservation.total_amount).desc())
+    )).all()
+    por_rubro = [
+        {"rubro": str(name) if name is not None else "Sin rubro",
+         "ventas": int(count), "monto": float(Decimal(str(total)))}
+        for name, count, total in by_rubro_rows
+    ]
+
+    # Proyección lineal simple hasta la fecha del evento.
+    proyeccion: dict[str, Any] = {"monto_proyectado": None, "fecha_evento": None}
+    event = (await session.execute(select(Event))).scalars().first()
+    fecha_fin: date | None = None
+    if event is not None:
+        fecha_fin = event.goals.get("fecha_fin") or event.event_date
+        if isinstance(fecha_fin, str):
+            fecha_fin = date.fromisoformat(fecha_fin)
+        proyeccion["fecha_evento"] = fecha_fin.isoformat() if fecha_fin else None
+    first_sold = (await session.execute(
+        select(func.min(Reservation.sold_at)).where(Reservation.status == "vendido")
+    )).scalar()
+    today = datetime.now(UTC).date()
+    if fecha_fin and first_sold is not None and fecha_fin > today:
+        elapsed = max(1, (today - first_sold.date()).days)
+        remaining = (fecha_fin - today).days
+        sold_total = float(Decimal(str((await session.execute(
+            select(func.coalesce(func.sum(Reservation.total_amount), 0)).where(
+                Reservation.status == "vendido"
+            )
+        )).scalar() or 0)))
+        pace = sold_total / elapsed
+        proyeccion["monto_proyectado"] = round(sold_total + pace * remaining, 2)
+        proyeccion["ritmo_diario"] = round(pace, 2)
+
+    return {"por_paquete": por_paquete, "por_rubro": por_rubro, "proyeccion": proyeccion}
 
 
 async def funnel(session: AsyncSession) -> dict[str, int]:
@@ -138,8 +208,6 @@ async def load_by_executive(session: AsyncSession) -> list[dict[str, Any]]:
 
 async def leads_by_rubro(session: AsyncSession) -> list[dict[str, Any]]:
     """Leads por rubro de la empresa (para el gráfico de §3.1)."""
-    from app.models.commercial import Rubro
-
     rows = (await session.execute(
         select(Rubro.name, func.count())
         .join(Company, Company.rubro_id == Rubro.id)
@@ -196,7 +264,94 @@ async def presidencia_dashboard(session: AsyncSession) -> dict[str, Any]:
     return {
         "ocupacion": await occupancy(session),
         "ventas": await sales(session),
+        "ventas_detalle": await sales_breakdown(session),
         "embudo": await funnel(session),
         "leads_nuevos": await new_leads(session),
         "ranking_ejecutivos": ranking,
+    }
+
+
+async def exec_reports(
+    session: AsyncSession,
+    *,
+    user: User,
+    desde: datetime | None = None,
+    hasta: datetime | None = None,
+) -> dict[str, Any]:
+    """«Mis reportes» (docs/03 §4.10): solo la cartera propia, con filtros de fecha.
+
+    `desde`/`hasta` se aplican sobre la marca propia de cada métrica (creación
+    del lead, actividad, venta). La ocupación general es solo lectura y no se
+    filtra por fecha.
+    """
+
+    def in_range(column: Any) -> list[Any]:
+        conditions: list[Any] = []
+        if desde is not None:
+            conditions.append(column >= desde)
+        if hasta is not None:
+            conditions.append(column <= hasta)
+        return conditions
+
+    # Oportunidades propias por etapa.
+    stage_rows = (await session.execute(
+        select(Lead.stage, func.count())
+        .where(Lead.executive_id == user.id, *in_range(Lead.created_at))
+        .group_by(Lead.stage)
+    )).all()
+    oportunidades_por_etapa = {str(stage): int(count) for stage, count in stage_rows}
+
+    # Actividad propia: total y por día.
+    activity_rows = (await session.execute(
+        select(func.date(Activity.occurred_at), func.count())
+        .where(Activity.user_id == user.id, *in_range(Activity.occurred_at))
+        .group_by(func.date(Activity.occurred_at))
+        .order_by(func.date(Activity.occurred_at))
+    )).all()
+    por_dia: list[dict[str, Any]] = [
+        {"dia": str(day), "total": int(count)} for day, count in activity_rows
+    ]
+    actividad = {
+        "total": sum(row["total"] for row in por_dia),
+        "por_dia": por_dia,
+    }
+
+    # Ventas propias del rango (por fecha de venta).
+    sold = (await session.execute(
+        select(
+            func.count(),
+            func.coalesce(func.sum(Reservation.total_amount), 0),
+            func.coalesce(func.sum(Reservation.advance_amount), 0),
+        ).where(
+            Reservation.executive_id == user.id,
+            Reservation.status == "vendido",
+            *in_range(Reservation.sold_at),
+        )
+    )).one()
+    ventas = {
+        "cantidad": int(sold[0]),
+        "monto": float(Decimal(str(sold[1]))),
+        "anticipos": float(Decimal(str(sold[2]))),
+    }
+
+    # Progreso frente a la meta (acumulado, sin filtro de fecha).
+    profile = await session.get(ExecutiveProfile, user.id)
+    meta = float(profile.sales_goal) if profile and profile.sales_goal is not None else None
+    total_vendido = float(Decimal(str((await session.execute(
+        select(func.coalesce(func.sum(Reservation.total_amount), 0)).where(
+            Reservation.executive_id == user.id, Reservation.status == "vendido"
+        )
+    )).scalar() or 0)))
+    progreso = {
+        "meta": meta,
+        "vendido": total_vendido,
+        "porcentaje": round(total_vendido * 100 / meta, 1) if meta else None,
+    }
+
+    return {
+        "ocupacion": await occupancy(session),
+        "oportunidades_por_etapa": oportunidades_por_etapa,
+        "actividad": actividad,
+        "ventas": ventas,
+        "progreso": progreso,
     }

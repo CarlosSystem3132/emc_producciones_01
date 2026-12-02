@@ -1,0 +1,11 @@
+---
+/**
+ * Auditoría.
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import AdminAuditoria from '../../components/panel/AdminAuditoria.tsx';
+---
+
+<PanelLayout title="Auditoría" section="Auditoría" active="auditoria">
+  <AdminAuditoria client:load />
+</PanelLayout>

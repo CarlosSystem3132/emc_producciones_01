@@ -1,0 +1,11 @@
+---
+/**
+ * Duplicados.
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import AdminDuplicados from '../../components/panel/AdminDuplicados.tsx';
+---
+
+<PanelLayout title="Duplicados" section="Duplicados" active="duplicados">
+  <AdminDuplicados client:load />
+</PanelLayout>

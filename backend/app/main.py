@@ -34,6 +34,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.companies.router import admin_router as companies_admin_router
 from app.modules.companies.router import exec_router as companies_exec_router
 from app.modules.dashboard.router import admin_router as dashboard_admin_router
+from app.modules.dashboard.router import exec_router as reports_exec_router
 from app.modules.dashboard.router import presidencia_router as presidencia_router
 from app.modules.duplicates.router import router as duplicates_router
 from app.modules.executive.router import router as executive_router
@@ -129,6 +130,7 @@ def create_app() -> FastAPI:
     app.include_router(notifications_router)
     app.include_router(executive_router)
     app.include_router(dashboard_admin_router)
+    app.include_router(reports_exec_router)
     app.include_router(presidencia_router)
 
     @app.get("/", include_in_schema=False)

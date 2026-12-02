@@ -4,9 +4,10 @@ API FastAPI + PostgreSQL (SQLAlchemy 2.0 async + Alembic). Stack definitivo: `do
 Arquitectura y estructura: `docs/02` §1.4. Modelo de datos: `docs/04`.
 
 **Estado: Fase 0 (Fundamentos), Fase 1 (núcleo comercial) y la Fase 2 implementadas**
-en backend y en el frontend (flujo público + acceso y panel del ejecutivo). De la
-Fase 2 quedan pantallas del panel (§4.5–§4.11) y la salida a producción
-(`docs/09` §1). No se adelantan otras fases.
+en backend y en el frontend (flujo público, panel del ejecutivo completo, panel
+administrador básico y Presidencia). De la Fase 2 queda la **salida a
+producción** (`docs/09` §1; guía en `docs/11` §3) y los huecos de contrato
+señalados más abajo. No se adelantan otras fases.
 
 ## Estructura
 
@@ -107,12 +108,13 @@ Con Docker: definir `TEST_DATABASE_URL` hacia un PostgreSQL 16 con contrib. Sin 
 
 Las pruebas levantan PostgreSQL embebido en `.pgdata-test/`, vacían el esquema,
 aplican las migraciones, siembran datos y ejecutan los flujos completos por HTTP
-(sin red: transporte ASGI). 95 pruebas funcionales: Fase 0 (autenticación, salud,
-interna, semillas, restablecimiento de contraseña), Fase 1 (bloqueo atómico,
-permisos entre ejecutivos, importación, inventario, ventas, precios y
-auditoría) y Fase 2 (solicitud pública con bloqueo y constancia PDF, WhatsApp,
-chat FAQ, comunicados, notificaciones, ficha con línea de tiempo, despacho de la
-cola y endpoints internos).
+(sin red: transporte ASGI). 107 pruebas funcionales: Fase 0 (autenticación, salud,
+interna, semillas —incluido que no pisan el estado de los stands—,
+restablecimiento de contraseña), Fase 1 (bloqueo atómico, permisos entre
+ejecutivos, importación, inventario, ventas, precios y auditoría) y Fase 2
+(solicitud pública con bloqueo y constancia PDF, WhatsApp, chat FAQ,
+comunicados, notificaciones, ficha con línea de tiempo, «Mis reportes», dashboards
+del administrador y de Presidencia, despacho de la cola y endpoints internos).
 
 ## Endpoints de la Fase 0
 
@@ -269,20 +271,51 @@ Los secretos viven SOLO en variables de entorno (AGENTS.md regla 9).
 12. **Aviso al ejecutivo (AF-01/AF-16):** una sola notificación de panel por
     evento (`lead_asignado`, `stand_bloqueado`) y un correo interno de aviso;
     no dos correos para la misma solicitud.
+13. **«Mis reportes» (§4.10):** `GET /v1/exec/reports` con filtros de fecha y
+    solo cartera propia (cada métrica se filtra por su propia marca: creación
+    del lead, actividad, venta); la ocupación general es solo lectura y no se
+    filtra. Presidencia no accede (§5).
+14. **Desglose de ventas (§5):** `ventas_detalle` en el dashboard de
+    Presidencia: por paquete y por rubro (cada fila de reserva aporta su
+    `total_amount`, así que ambos desgloses suman el monto vendido) y
+    proyección lineal simple hasta `Event.goals.fecha_fin` (ritmo diario desde
+    la primera venta registrada).
+15. **Corrección (semillas):** `seed_stands` sincroniza solo el catálogo; el
+    estado de los stands (`status`, `enabled`) se fija únicamente al crear y lo
+    gobierna la máquina de estados (`stand_events` + `audit_log`, regla 8).
 
-## Próximos pasos (resto de la Fase 2)
+## Huecos de contrato detectados (mejoras de API; no bloquean el uso)
 
-1. **Paneles Astro:** panel del ejecutivo (docs/03 §4) y panel administrador
-   básico (§3), más la pantalla de acceso (§2), consumiendo `/v1/exec/*` y
-   `/v1/admin/*` (el frontend público NO se reconstruye). El **flujo público ya
-   está conectado**: plano, formulario con bloqueo, constancia, WhatsApp y chat
-   (`frontend/src/pages/`, `frontend/src/components/public/`, `frontend/src/lib/`).
-2. **Salida a producción** (criterio de salida de la Fase 2, `docs/09` §1):
-   despliegue según `docs/08`, cliente de prueba recibe el correo vía n8n y el
-   bloqueo se libera solo aunque n8n esté detenido.
-3. **Aún pendiente de confirmación del dueño:** dataset `docs/data/stands-52.json`
+- `GET /v1/admin/leads` no incluye `items` por fila (solo el detalle); el panel
+  hidrata la lista con el detalle.
+- `GET /v1/admin/reservations` no expone `stand_code`/`company_name`/`lead_code`
+  (el del ejecutivo sí, vía `_detail_rows`); el panel admin las enriquece.
+- Sin campo `reason` en `bulk-reassign` de empresas, `ResolveRequest` ni
+  `PackagePatch`; la UI exige confirmación (y motivo donde el contrato lo
+  permite).
+- Sin `GET /v1/admin/companies/{id}` (la ficha se arma desde la fila del listado);
+  sin `PATCH` de contactos (editar/marcar principal/marcar correo inválido);
+  sin edición/orden de rubros (solo `GET`/`POST`); sin estado «borrador» de
+  comunicados; sin `created_at` en el historial de asignaciones; sin filtros de
+  fecha en `GET /v1/admin/audit`.
+- `users.service._profile_dict` descarta valores `null`: no se puede vaciar
+  `public_email` ni `sales_goal` por la API.
+- `release`/`cancel_sale` no escriben `audit_log` con `entity="reservations"`
+  (solo actividad del lead y `stand_events`): el «Historial» de la ficha de
+  reserva queda parcial.
+- `AuditOut.created_at` tipado como `object` en el router (debería ser
+  `datetime`).
+
+## Próximos pasos
+
+1. **Salida a producción** (criterio de salida de la Fase 2, `docs/09` §1):
+   despliegue según `docs/08` y la guía de `docs/11` §3; cliente de prueba
+   recibe el correo vía n8n y el bloqueo se libera solo aunque n8n esté
+   detenido. Requiere las cuentas del dueño.
+2. **Aún pendiente de confirmación del dueño:** dataset `docs/data/stands-52.json`
    y las 6 ventas directas de los stands `site_reserved`; nombre del evento
    (sembrado según `docs/01`, el sitio muestra otro); aprobación de las
-   decisiones 1–12 de esta fase; definición del flujo «Convertir en lead» de
+   decisiones de las fases 0–2; definición del flujo «Convertir en lead» de
    las conversaciones (docs/03 §3.18) que hoy exige datos de contacto que el
    chat no captura — se resuelve con el dueño antes de implementarlo.
+3. **Fase 3 (documentos y difusión)** solo con el visto bueno del dueño.

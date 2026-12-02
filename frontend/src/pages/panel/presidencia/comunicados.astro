@@ -1,0 +1,11 @@
+---
+/**
+ * Comunicados (docs/03 §5, solo lectura).
+ */
+import PanelLayout from '../../../layouts/PanelLayout.astro';
+import PresidenciaComunicados from '../../../components/panel/PresidenciaComunicados.tsx';
+---
+
+<PanelLayout title="Comunicados" section="Comunicados" active="comunicados">
+  <PresidenciaComunicados client:load />
+</PanelLayout>

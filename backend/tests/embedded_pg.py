@@ -76,8 +76,27 @@ class EmbeddedPostgres:
         asyncio.run(_ensure())
 
     def stop(self) -> None:
-        if (PGDATA / "postmaster.pid").exists():
-            self._run("pg_ctl", "stop", "-D", str(PGDATA), "-m", "fast")
+        if not (PGDATA / "postmaster.pid").exists():
+            return
+        result = subprocess.run(
+            [str(PG_BIN / "pg_ctl"), "stop", "-D", str(PGDATA), "-m", "fast"],
+            capture_output=True, text=True,
+        )
+        if result.returncode == 0:
+            return
+        # Si no hay servidor vivo, el pid es huérfano de una ejecución
+        # interrumpida: se retira y se continúa sin error.
+        status = subprocess.run(
+            [str(PG_BIN / "pg_ctl"), "status", "-D", str(PGDATA)],
+            capture_output=True, text=True,
+        )
+        status_output = f"{status.stdout}{status.stderr}".lower()
+        if status.returncode == 3 or "no server running" in status_output:
+            (PGDATA / "postmaster.pid").unlink(missing_ok=True)
+            return
+        raise subprocess.CalledProcessError(
+            result.returncode, result.args, output=result.stdout, stderr=result.stderr
+        )
 
     def destroy(self) -> None:
         """Elimina el directorio de datos (solo material de pruebas)."""

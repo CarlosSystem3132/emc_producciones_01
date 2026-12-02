@@ -7,6 +7,90 @@ Estado y decisiones por fase: `backend/README.md`.
 
 ---
 
+## 02-dic-2026 — Fase 2 (completado): verificación, panel del administrador y Presidencia
+
+**Base:** el último commit heredado decía «Correcciones al backend y frontend,
+pendiente de comprobación». Esta entrega lo verifica contra `AGENTS.md`,
+`docs/09` §1 y `docs/03`, y completa los pendientes de la Fase 2 que la bitácora
+señalaba: §4.5–§4.11 del ejecutivo, panel administrador básico (§3) y pantalla
+de Presidencia (§5). Detalle ampliado: `docs/11-informe-fase-2-y-despliegue-docker.md`.
+
+### Correcciones encontradas al verificar
+
+1. **Pruebas con PostgreSQL embebido** (`tests/embedded_pg.py`): un
+   `postmaster.pid` huérfano de una ejecución interrumpida dejaba la suite
+   entera en error (`pg_ctl stop/status` fallaban). Ahora `stop()` retira el pid
+   muerto y continúa; el resto de errores sigue siendo fatal.
+2. **Sincronización de stands** (`app/seeds/seed.py`): `seed_stands` reescribía
+   `status`/`enabled` en cada ejecución y habría borrado ventas y reservas
+   reales sin `stand_events` ni `audit_log` (regla 8). El estado ahora se fija
+   solo al crear el stand (`upsert_by(..., create_only=...)`); la re-ejecución
+   sincroniza únicamente el catálogo. Cubierto por
+   `test_las_semillas_no_pisan_el_estado_de_los_stands`.
+3. **Frontend:** `LoginForm.tsx` usaba `ApiError.userMessage` (inexistente en el
+   cliente del panel); `RequestForm.tsx` importaba `Selection` del módulo
+   equivocado (rompía el chequeo de tipos); `api.ts` tipaba `companyContacts`
+   como `PageOut<unknown>` en vez de `ContactOut[]`; el comentario de cabecera
+   de `types.ts` contenía `modules/*/schemas.py` y el `*/` cerraba el bloque de
+   comentario (error de parseo para `tsc`).
+4. **`panel.css`:** las pantallas usaban clases sin definir (`btn-dark`,
+   `btn-sm`, `panel-badge` + `estado-*`, `panel-filters`, `panel-form-grid`,
+   `panel-notice`, `panel-notif-list`, `panel-bars`, `panel-charts`,
+   `panel-import-rows` + `fila-*`); añadidas, y el menú lateral ahora sí
+   colapsa en móvil (`.panel-sidebar.open`).
+
+### Completado de la Fase 2
+
+1. **«Mis reportes» (§4.10):** API `GET /v1/exec/reports?desde&hasta`
+   (ocupación general de solo lectura, oportunidades propias por etapa,
+   actividad por día, ventas del período y progreso frente a la meta; solo
+   cartera propia) y pantalla `/panel/reportes` con filtros de fecha y CSV.
+2. **Menú lateral por rol** (§0.2): menús distintos para administrador (§3),
+   ejecutivo (§4) y Presidencia (§5); `/panel/oportunidades` y `/panel/plano`
+   enrutan por rol sobre los mismos componentes de página.
+3. **Presidencia (§5, solo lectura):** Inicio, Ocupación (plano del sitio +
+   tablas por estado/zona/tipo), Ventas, Embudo (conversión por etapa),
+   Ejecutivos y Comunicados. La API amplió el dashboard con `ventas_detalle`
+   (ventas por paquete y por rubro — ambas suman el monto vendido — y
+   proyección lineal simple al evento desde la primera venta).
+4. **Panel administrador básico (§3)** sobre los endpoints existentes:
+   Empresas (§3.3), Importar (§3.4), Duplicados (§3.5), Oportunidades (§3.7),
+   Ejecutivos (§3.8), Asignación (§3.9), Plano e inventario (§3.10), Paquetes
+   (§3.11), Reservas y ventas con venta directa (§3.12), Chat y FAQ (§3.18),
+   Comunicados (§3.19), Configuración (§3.21) y Auditoría (§3.22). No se
+   tocaron pantallas de fases posteriores (Plantillas/Documentos = Fase 3,
+   Prospección/Agentes = Fase 4, Reportes/Alertas = Fase 5).
+
+### Verificación
+
+- **Backend:** **107 pruebas en verde** contra PostgreSQL 16 real; `ruff` y
+  `mypy` estricto limpios.
+- **Frontend:** `astro build` → **28 páginas** sin errores (sitio público,
+  solicitud, 15 pantallas de panel y 5 de Presidencia); `tsc --noEmit` sobre el
+  proyecto **sin errores**.
+
+### Pendientes / próximos pasos
+
+- **Salida a producción** (criterio de salida de `docs/09` §1): despliegue según
+  `docs/08` y la guía de `docs/11` §3; cliente de prueba recibe el correo vía
+  n8n y el bloqueo se libera solo con n8n detenido. Requiere las cuentas del
+  dueño.
+- Huecos de contrato detectados en la revisión (mejoras de API, no bloquean el
+  uso): `GET /v1/admin/leads` no incluye `items` por fila (el panel hidrata con
+  el detalle); `GET /v1/admin/reservations` no expone `stand_code`/`company_name`
+  (el ejecutivo sí, vía `_detail_rows`); `bulk-reassign`, `ResolveRequest` y
+  `PackagePatch` sin campo `reason`; sin `GET /v1/admin/companies/{id}`; sin
+  edición/orden de rubros (solo alta); sin estado «borrador» en comunicados; sin
+  `PATCH` de contactos (editar/principal/correo inválido); sin fecha en
+  `HistoryRow`; `users.service._profile_dict` descarta `null` (no se puede
+  vaciar `public_email`/`sales_goal`); la auditoría de `release`/`cancel_sale`
+  no escribe `entity="reservations"` (el Historial de la ficha queda parcial).
+- Pendientes del dueño ya señalados: dataset `stands-52.json` y ventas
+  `site_reserved`, nombre del evento, decisiones de la Fase 2 y flujo «Convertir
+  en lead» de las conversaciones (§3.18, hoy exige datos que el chat no captura).
+
+---
+
 ## 02-dic-2026 — Fase 2 (frontend): acceso, panel del ejecutivo y restablecimiento de contraseña
 
 **Base:** el flujo público de la Fase 2 ya estaba conectado (arriba). Siguiente\ entregable de `docs/09` §1: los **paneles Astro**.

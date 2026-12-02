@@ -44,13 +44,12 @@ export default function LoginForm({ initialMode = 'login', resetToken = '' }: Pr
       setError('');
       setSending(true);
       try {
-        const session = await login(email.trim(), password);
-        const next = session.user.must_change_password ? '/panel' : '/panel';
-        window.location.href = next;
+        await login(email.trim(), password);
+        window.location.href = '/panel';
       } catch (err) {
         setError(
           err instanceof ApiError
-            ? err.userMessage || err.message
+            ? err.message
             : 'No pudimos iniciar sesión. Revisa tu conexión.',
         );
       } finally {

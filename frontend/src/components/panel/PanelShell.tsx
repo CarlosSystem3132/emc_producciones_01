@@ -31,43 +31,44 @@ interface NavItem {
   id: string;
   href: string;
   label: string;
-  roles: Role[];
 }
 
-/** Menú por rol (docs/03 §4 para el ejecutivo; §3 para el administrador). */
-const NAV: NavItem[] = [
-  { id: 'inicio', href: '/panel', label: 'Inicio', roles: ['admin', 'ejecutivo', 'presidencia'] },
-  {
-    id: 'oportunidades',
-    href: '/panel/oportunidades',
-    label: 'Mis oportunidades',
-    roles: ['admin', 'ejecutivo', 'presidencia'],
-  },
-  {
-    id: 'cartera',
-    href: '/panel/cartera',
-    label: 'Mi cartera',
-    roles: ['admin', 'ejecutivo', 'presidencia'],
-  },
-  {
-    id: 'plano',
-    href: '/panel/plano',
-    label: 'Plano y reservas',
-    roles: ['admin', 'ejecutivo', 'presidencia'],
-  },
-  {
-    id: 'notificaciones',
-    href: '/panel/notificaciones',
-    label: 'Notificaciones',
-    roles: ['admin', 'ejecutivo', 'presidencia'],
-  },
-  {
-    id: 'perfil',
-    href: '/panel/perfil',
-    label: 'Mi perfil',
-    roles: ['admin', 'ejecutivo', 'presidencia'],
-  },
-];
+/** Menú por rol (docs/03 §3 administrador, §4 ejecutivo, §5 Presidencia). */
+const NAV: Record<Role, NavItem[]> = {
+  admin: [
+    { id: 'inicio', href: '/panel', label: 'Inicio' },
+    { id: 'empresas', href: '/panel/empresas', label: 'Empresas' },
+    { id: 'importar', href: '/panel/importar', label: 'Importar' },
+    { id: 'duplicados', href: '/panel/duplicados', label: 'Duplicados' },
+    { id: 'oportunidades', href: '/panel/oportunidades', label: 'Oportunidades' },
+    { id: 'ejecutivos', href: '/panel/ejecutivos', label: 'Ejecutivos' },
+    { id: 'asignacion', href: '/panel/asignacion', label: 'Asignación' },
+    { id: 'plano', href: '/panel/plano', label: 'Plano e inventario' },
+    { id: 'paquetes', href: '/panel/paquetes', label: 'Paquetes' },
+    { id: 'reservas', href: '/panel/reservas', label: 'Reservas y ventas' },
+    { id: 'faq', href: '/panel/faq', label: 'Chat y FAQ' },
+    { id: 'comunicados', href: '/panel/comunicados', label: 'Comunicados' },
+    { id: 'configuracion', href: '/panel/configuracion', label: 'Configuración' },
+    { id: 'auditoria', href: '/panel/auditoria', label: 'Auditoría' },
+  ],
+  ejecutivo: [
+    { id: 'inicio', href: '/panel', label: 'Inicio' },
+    { id: 'oportunidades', href: '/panel/oportunidades', label: 'Mis oportunidades' },
+    { id: 'cartera', href: '/panel/cartera', label: 'Mi cartera' },
+    { id: 'plano', href: '/panel/plano', label: 'Plano y reservas' },
+    { id: 'notificaciones', href: '/panel/notificaciones', label: 'Notificaciones' },
+    { id: 'reportes', href: '/panel/reportes', label: 'Mis reportes' },
+    { id: 'perfil', href: '/panel/perfil', label: 'Mi perfil' },
+  ],
+  presidencia: [
+    { id: 'inicio', href: '/panel', label: 'Inicio' },
+    { id: 'ocupacion', href: '/panel/presidencia/ocupacion', label: 'Ocupación' },
+    { id: 'ventas', href: '/panel/presidencia/ventas', label: 'Ventas' },
+    { id: 'embudo', href: '/panel/presidencia/embudo', label: 'Embudo' },
+    { id: 'ejecutivos', href: '/panel/presidencia/ejecutivos', label: 'Ejecutivos' },
+    { id: 'comunicados', href: '/panel/presidencia/comunicados', label: 'Comunicados' },
+  ],
+};
 
 const KIND_LABEL: Record<string, string> = {
   lead_asignado: 'Nueva oportunidad asignada',
@@ -144,7 +145,7 @@ export default function PanelShell({ section, active, children }: Props) {
     return () => window.removeEventListener('mousedown', onClick);
   }, [notifOpen]);
 
-  const nav = NAV.filter((item) => !user || item.roles.includes(user.role));
+  const nav = NAV[user?.role ?? 'ejecutivo'];
 
   return (
     <div className="panel-shell">

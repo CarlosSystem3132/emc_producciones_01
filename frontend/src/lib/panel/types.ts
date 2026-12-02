@@ -1,7 +1,7 @@
 /**
  * Tipos de la API de paneles (`/v1/auth/*`, `/v1/exec/*`, `/v1/admin/*`).
  *
- * Mantener en sincronía con `backend/app/modules/*/schemas.py`. Los nombres se
+ * Mantener en sincronía con `backend/app/modules/<módulo>/schemas.py`. Los nombres se
  * copian tal cual los devuelve el backend (mezcla de español e inglés).
  */
 
@@ -278,9 +278,34 @@ export interface AdminDashboard {
 export interface PresidenciaDashboard {
   ocupacion: AdminDashboard['ocupacion'];
   ventas: AdminDashboard['ventas'];
+  /** Desglose de ventas y proyección lineal al evento (docs/03 §5 «Ventas»). */
+  ventas_detalle: SalesBreakdown;
   embudo: Record<string, number>;
   leads_nuevos: AdminDashboard['leads_nuevos'];
   ranking_ejecutivos: ExecutiveLoad[];
+}
+
+export interface SalesBreakdown {
+  por_paquete: Array<{ paquete: string; ventas: number; monto: number }>;
+  por_rubro: Array<{ rubro: string; ventas: number; monto: number }>;
+  proyeccion: {
+    monto_proyectado: number | null;
+    fecha_evento: string | null;
+    ritmo_diario?: number;
+  };
+}
+
+// --- Mis reportes (docs/03 §4.10) --------------------------------------------
+
+export interface ExecReports {
+  ocupacion: AdminDashboard['ocupacion'];
+  oportunidades_por_etapa: Record<string, number>;
+  actividad: {
+    total: number;
+    por_dia: Array<{ dia: string; total: number }>;
+  };
+  ventas: { cantidad: number; monto: number; anticipos: number };
+  progreso: { meta: number | null; vendido: number; porcentaje: number | null };
 }
 
 // --- Importación (docs/03 §3.4 y §4.5) ----------------------------------------

@@ -15,8 +15,10 @@ import type {
   AdminDashboard,
   AnnouncementOut,
   CompanyOut,
+  ContactOut,
   ExecutiveLoad,
   ExecHome,
+  ExecReports,
   ImportDetail,
   ImportResult,
   LeadOut,
@@ -190,6 +192,7 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body }),
   put: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PUT', body }),
+  delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 };
 
 // --- Carga de archivos (importación de cartera, docs/03 §4.5) -----------------
@@ -294,7 +297,7 @@ export const exec = {
   createCompany: (body: Record<string, unknown>) => api.post<CompanyOut>('/v1/exec/companies', body),
   updateCompany: (id: string, body: Record<string, unknown>) =>
     api.patch<CompanyOut>(`/v1/exec/companies/${id}`, body),
-  companyContacts: (id: string) => api.get<PageOut<unknown>>(`/v1/exec/companies/${id}/contacts`),
+  companyContacts: (id: string) => api.get<ContactOut[]>(`/v1/exec/companies/${id}/contacts`),
   doNotContact: (id: string, reason: string) =>
     api.post<CompanyOut>(`/v1/exec/companies/${id}/do-not-contact`, { reason }),
 
@@ -327,6 +330,14 @@ export const exec = {
     }
     const suffix = query.toString() ? `?${query}` : '';
     return api.get<PageOut<ReservationRow>>(`/v1/exec/reservations${suffix}`);
+  },
+
+  reports: (desde?: string, hasta?: string) => {
+    const query = new URLSearchParams();
+    if (desde) query.set('desde', desde);
+    if (hasta) query.set('hasta', hasta);
+    const suffix = query.toString() ? `?${query}` : '';
+    return api.get<ExecReports>(`/v1/exec/reports${suffix}`);
   },
 };
 

@@ -268,13 +268,19 @@ COMPANIES_SEED: list[dict[str, Any]] = [
 # --- Utilidades idempotentes -------------------------------------------------
 
 async def upsert_by(
-    session: AsyncSession, model: type, key_field: str, key_value: Any, values: dict[str, Any]
+    session: AsyncSession, model: type, key_field: str, key_value: Any, values: dict[str, Any],
+    *, create_only: dict[str, Any] | None = None,
 ) -> Any:
-    """Busca por clave natural; si no existe crea la fila. Devuelve la instancia."""
+    """Busca por clave natural; si no existe crea la fila. Devuelve la instancia.
+
+    `create_only` se aplica solo al crear (por ejemplo el estado de un stand:
+    las transiciones las gobierna la máquina de estados y su auditoría, nunca
+    una re-ejecución de semillas).
+    """
     result: Result[Any] = await session.execute(select(model).where(getattr(model, key_field) == key_value))
     row = result.scalar_one_or_none()
     if row is None:
-        row = model(**{key_field: key_value}, **values)
+        row = model(**{key_field: key_value}, **values, **(create_only or {}))
         session.add(row)
     else:
         for field, value in values.items():
@@ -311,10 +317,12 @@ async def seed_stands(session: AsyncSession, zones: dict[str, Zone]) -> int:
                 "currency": "USD",
                 "map_ref": item.get("map_ref", {}),
                 "notes": item.get("notes", ""),
-                # Los stands ya reservados en el sitio se registran con venta directa (Fase 1).
-                "status": "disponible",
-                "enabled": True,
             },
+            # El estado es de la máquina de estados (reserva, venta, bloqueo con
+            # stand_events + audit_log): las semillas NO lo tocan. Solo se fija
+            # al crear el stand. Los stands «site_reserved» del plano se
+            # registran con venta directa (Fase 1).
+            create_only={"status": "disponible", "enabled": True},
         )
         count += 1
     return count

@@ -1,0 +1,11 @@
+---
+/**
+ * Ejecutivos.
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import AdminEjecutivos from '../../components/panel/AdminEjecutivos.tsx';
+---
+
+<PanelLayout title="Ejecutivos" section="Ejecutivos" active="ejecutivos">
+  <AdminEjecutivos client:load />
+</PanelLayout>

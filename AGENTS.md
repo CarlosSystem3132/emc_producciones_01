@@ -23,7 +23,21 @@ La **Fase 1 (núcleo comercial)** está implementada y validada (01-dic-2026, so
 - API completa de la fase (`/v1/admin/*`, `/v1/exec/*`): usuarios y ejecutivos, ajustes/rubros/evento, zonas/stands/paquetes, regla de precio stand/paquete, máquina de estados con bloqueo atómico y liberación de bloqueos, venta directa, empresas y contactos, importación Excel/CSV con duplicados (AF-05), asignación equitativa, cola de duplicados y auditoría.
 - 68 pruebas funcionales en verde contra PostgreSQL real; ruff y mypy limpios. Criterios de salida cumplidos: 10 intentos simultáneos sobre un stand dan 1 éxito; pruebas de permisos entre ejecutivos; 5 empresas importadas.
 
-La IA continúa con la **Fase 2 (flujo público, panel del ejecutivo y n8n base)** sin adelantar otras fases (`docs/09-plan-de-desarrollo.md` §1). Detalle de alcance y decisiones: `backend/README.md`.
+La **Fase 2 (flujo público, panel del ejecutivo y n8n base)** está implementada
+en código (02-dic-2026): flujo público conectado (plano, solicitud con bloqueo,
+constancia PDF, WhatsApp y chat FAQ), panel del ejecutivo completo (§4 de
+`docs/03`, incluidos «Mis reportes»), panel administrador básico (§3, sin las
+pantallas de las fases 3–5), pantalla de Presidencia (§5, solo lectura),
+endpoints internos y los 5 workflows n8n de la fase. **107 pruebas en verde**,
+ruff y mypy limpios, `astro build` (28 páginas) y `tsc` sin errores.
+Queda la **salida a producción** (criterio de salida de `docs/09` §1; requiere
+las cuentas del dueño y la guía de `docs/11` §3) y los pendientes de decisión
+señalados en `backend/README.md`. Detalle de alcance y decisiones:
+`backend/README.md` y `docs/11-informe-fase-2-y-despliegue-docker.md`.
+
+El siguiente alcance de código es la **Fase 3 (documentos y difusión)**, pero no
+se comienza sin el visto bueno del dueño: primero se cierra la salida a
+producción de la Fase 2 (`docs/09-plan-de-desarrollo.md` §1).
 
 ## Qué se construye
 

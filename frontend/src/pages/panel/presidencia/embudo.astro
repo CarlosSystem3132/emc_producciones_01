@@ -1,0 +1,11 @@
+---
+/**
+ * Embudo (docs/03 §5, solo lectura).
+ */
+import PanelLayout from '../../../layouts/PanelLayout.astro';
+import PresidenciaEmbudo from '../../../components/panel/PresidenciaEmbudo.tsx';
+---
+
+<PanelLayout title="Embudo" section="Embudo" active="embudo">
+  <PresidenciaEmbudo client:load />
+</PanelLayout>

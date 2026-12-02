@@ -1,0 +1,11 @@
+---
+/**
+ * Ventas (docs/03 §5, solo lectura).
+ */
+import PanelLayout from '../../../layouts/PanelLayout.astro';
+import PresidenciaVentas from '../../../components/panel/PresidenciaVentas.tsx';
+---
+
+<PanelLayout title="Ventas" section="Ventas" active="ventas">
+  <PresidenciaVentas client:load />
+</PanelLayout>

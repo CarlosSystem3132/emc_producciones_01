@@ -1,0 +1,11 @@
+---
+/**
+ * Empresas.
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import AdminEmpresas from '../../components/panel/AdminEmpresas.tsx';
+---
+
+<PanelLayout title="Empresas" section="Empresas" active="empresas">
+  <AdminEmpresas client:load />
+</PanelLayout>

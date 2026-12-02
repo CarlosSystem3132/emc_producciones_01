@@ -1,0 +1,11 @@
+---
+/**
+ * Paquetes.
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import AdminPaquetes from '../../components/panel/AdminPaquetes.tsx';
+---
+
+<PanelLayout title="Paquetes" section="Paquetes" active="paquetes">
+  <AdminPaquetes client:load />
+</PanelLayout>

@@ -1,0 +1,11 @@
+---
+/**
+ * Mis reportes (docs/03 §4.10).
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import ExecReports from '../../components/panel/ExecReports.tsx';
+---
+
+<PanelLayout title="Mis reportes" section="Mis reportes" active="reportes">
+  <ExecReports client:load />
+</PanelLayout>

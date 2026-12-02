@@ -49,6 +49,24 @@ async def test_seeds_idempotentes():
                       "rubros": 26, "usuarios": 6, "empresas": 5}
 
 
+async def test_las_semillas_no_pisan_el_estado_de_los_stands():
+    """Re-ejecutar las semillas sincroniza el catálogo, no la máquina de estados."""
+    await run_all()
+    async with session_scope() as session:
+        stand = (await session.execute(
+            select(Stand).where(Stand.code == "01")
+        )).scalar_one()
+        stand.status = "vendido"
+        stand.enabled = False
+    await run_all()
+    async with session_scope() as session:
+        stand = (await session.execute(
+            select(Stand).where(Stand.code == "01")
+        )).scalar_one()
+        assert stand.status == "vendido"
+        assert stand.enabled is False
+
+
 async def test_distribucion_de_stands():
     """docs/01 §5: 36 interiores y 16 exteriores; zonas Este, Oeste, Norte, Sur."""
     async with session_scope() as session:

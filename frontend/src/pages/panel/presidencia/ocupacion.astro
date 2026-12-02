@@ -1,0 +1,11 @@
+---
+/**
+ * Ocupación (docs/03 §5, solo lectura).
+ */
+import PanelLayout from '../../../layouts/PanelLayout.astro';
+import PresidenciaOcupacion from '../../../components/panel/PresidenciaOcupacion.tsx';
+---
+
+<PanelLayout title="Ocupación" section="Ocupación" active="ocupacion">
+  <PresidenciaOcupacion client:load />
+</PanelLayout>

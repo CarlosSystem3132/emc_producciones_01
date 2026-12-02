@@ -1,0 +1,11 @@
+---
+/**
+ * Configuración.
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import AdminConfiguracion from '../../components/panel/AdminConfiguracion.tsx';
+---
+
+<PanelLayout title="Configuración" section="Configuración" active="configuracion">
+  <AdminConfiguracion client:load />
+</PanelLayout>

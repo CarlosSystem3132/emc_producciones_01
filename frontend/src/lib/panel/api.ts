@@ -12,14 +12,22 @@
  */
 
 import type {
+  AdminDashboard,
   AnnouncementOut,
   CompanyOut,
+  ExecutiveLoad,
   ExecHome,
+  ImportDetail,
+  ImportResult,
   LeadOut,
   LoginResponse,
   NotificationOut,
   PageOut,
+  PresidenciaDashboard,
   ProblemDetail,
+  RubroOut,
+  ProfileOut,
+  ReservationRow,
   SessionUser,
   StandOut,
   TimelineEntry,
@@ -181,7 +189,48 @@ export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: 'POST', body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PATCH', body }),
+  put: <T>(path: string, body?: unknown) => request<T>(path, { method: 'PUT', body }),
 };
+
+// --- Carga de archivos (importación de cartera, docs/03 §4.5) -----------------
+
+/** Envía el Excel/CSV de cartera y devuelve la vista previa. */
+export async function uploadImport(file: File): Promise<ImportDetail> {
+  const form = new FormData();
+  form.append('file', file);
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  const token = getToken();
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const response = await fetch(`${BASE_URL}/v1/exec/imports`, {
+    method: 'POST',
+    headers,
+    body: form,
+    credentials: 'include',
+  });
+  if (!response.ok) throw await parseError(response);
+  return (await response.json()) as ImportDetail;
+}
+
+/** Confirma la importación y crea las empresas de las filas válidas. */
+export function confirmImport(importId: string): Promise<ImportResult> {
+  return request<ImportResult>(`/v1/exec/imports/${importId}/confirm`, { method: 'POST' });
+}
+
+/** Descarga un archivo autenticado (plantilla o errores de importación). */
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const response = await fetch(`${BASE_URL}${path}`, { headers, credentials: 'include' });
+  if (!response.ok) throw await parseError(response);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 // --- Acceso (docs/03 §2) ------------------------------------------------------
 
@@ -259,7 +308,49 @@ export const exec = {
 
   announcements: () => api.get<AnnouncementOut[]>('/v1/exec/announcements'),
   markAnnouncementRead: (id: string) => api.post<unknown>(`/v1/exec/announcements/${id}/read`),
+
+  profile: () => api.get<ProfileOut>('/v1/exec/profile'),
+  updateProfile: (body: Record<string, unknown>) => api.put<ProfileOut>('/v1/exec/profile', body),
+
+  sellReservation: (id: string, body: Record<string, unknown>) =>
+    api.post<ReservationRow>(`/v1/exec/reservations/${id}/sell`, body),
+  releaseReservation: (id: string, reason: string) =>
+    api.post<ReservationRow>(`/v1/exec/reservations/${id}/release`, {
+      reason,
+      lead_target_stage: 'descartado',
+    }),
+
+  reservations: (params: Record<string, string | number | undefined> = {}) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== '') query.set(key, String(value));
+    }
+    const suffix = query.toString() ? `?${query}` : '';
+    return api.get<PageOut<ReservationRow>>(`/v1/exec/reservations${suffix}`);
+  },
 };
+
+// --- Fachada tipada de /v1/admin y /v1/presidencia (docs/03 §3.1 y §5) --------
+
+export const admin = {
+  dashboard: () => api.get<AdminDashboard>('/v1/admin/dashboard'),
+};
+
+export const presidencia = {
+  dashboard: () => api.get<PresidenciaDashboard>('/v1/presidencia/dashboard'),
+  executives: () => api.get<ExecutiveLoad[]>('/v1/presidencia/executives'),
+  announcements: () => api.get<AnnouncementOut[]>('/v1/presidencia/announcements'),
+};
+
+/** Catálogo público de rubros (para formularios de empresa). */
+export async function publicRubros(): Promise<RubroOut[]> {
+  const response = await fetch(`${BASE_URL}/v1/public/rubros`, {
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+  });
+  if (!response.ok) return [];
+  return (await response.json()) as RubroOut[];
+}
 
 /** URL absoluta de la API (para enlaces que se abren en otra pestaña). */
 export function apiUrl(path: string): string {

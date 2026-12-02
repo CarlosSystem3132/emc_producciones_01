@@ -8,7 +8,7 @@ El filtro por propietario se aplica aquí, en la única capa de acceso a datos
 import uuid
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
@@ -48,21 +48,41 @@ def _require_own(user: User, company: Company) -> None:
 async def _attach_contacts(
     session: AsyncSession, companies: list[Company]
 ) -> list[CompanyOut]:
-    """Adjunta el contacto principal de cada empresa (una sola consulta)."""
+    """Filas de empresa con contacto principal, rubro y última actividad por lote."""
     if not companies:
         return []
+    ids = [c.id for c in companies]
     result = await session.execute(
         select(Contact).where(
-            Contact.company_id.in_([c.id for c in companies]), Contact.is_primary.is_(True)
+            Contact.company_id.in_(ids), Contact.is_primary.is_(True)
         )
     )
     primary = {c.company_id: c for c in result.scalars().all()}
+
+    from app.models.commercial import Lead, Rubro
+
+    rubro_ids = [c.rubro_id for c in companies if c.rubro_id]
+    rubros: dict[uuid.UUID, str] = {}
+    if rubro_ids:
+        rows = (await session.execute(
+            select(Rubro.id, Rubro.name).where(Rubro.id.in_(rubro_ids))
+        )).all()
+        rubros = dict(rows)
+    activity_rows = (await session.execute(
+        select(Lead.company_id, func.max(Lead.last_activity_at))
+        .where(Lead.company_id.in_(ids))
+        .group_by(Lead.company_id)
+    )).all()
+    last_activity = dict(activity_rows)
+
     out: list[CompanyOut] = []
     for company in companies:
         item = CompanyOut.model_validate(company)
         contact = primary.get(company.id)
         if contact is not None:
             item.contact = ContactOut.model_validate(contact)
+        item.rubro_name = rubros.get(company.rubro_id) if company.rubro_id else None
+        item.last_activity_at = last_activity.get(company.id)
         out.append(item)
     return out
 

@@ -40,6 +40,27 @@ async def _reservation_or_404(session: AsyncSession, reservation_id: uuid.UUID) 
     return reservation
 
 
+async def _detail_rows(
+    session: AsyncSession, reservations: list[Reservation]
+) -> list[dict]:
+    """Filas con stand, empresa y lead (una consulta por relación)."""
+    from app.models.commercial import Company, Lead
+    from app.models.inventory import Stand
+
+    items: list[dict] = []
+    for reservation in reservations:
+        stand = await session.get(Stand, reservation.stand_id)
+        lead = await session.get(Lead, reservation.lead_id)
+        company = await session.get(Company, lead.company_id) if lead else None
+        items.append({
+            **ReservationOut.model_validate(reservation).model_dump(mode="json"),
+            "stand_code": stand.code if stand else "",
+            "lead_code": lead.code if lead else "",
+            "company_name": company.legal_name if company else "",
+        })
+    return items
+
+
 # --- Administrador ---------------------------------------------------------
 
 @admin_router.get("", response_model=PageOut)
@@ -129,6 +150,26 @@ async def admin_cancel_sale(
 
 
 # --- Ejecutivo -------------------------------------------------------------
+
+@exec_router.get("/reservations", response_model=PageOut)
+async def exec_list_reservations(
+    status: str | None = Query(default=None),
+    cursor: str | None = Query(default=None),
+    limit: int = Query(default=25, ge=1, le=100),
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(require_roles("ejecutivo")),
+) -> PageOut:
+    """Reservas y ventas de la cartera propia (docs/03 §4.6)."""
+    stmt = select(Reservation).where(Reservation.executive_id == user.id)
+    if status:
+        stmt = stmt.where(Reservation.status == status)
+    page = await paginate(
+        session, stmt, cursor=cursor, limit=limit,
+        ts_column=Reservation.created_at, id_column=Reservation.id,
+    )
+    items = await _detail_rows(session, page.items)
+    return PageOut(items=items, next_cursor=page.next_cursor)
+
 
 @exec_router.post("/stands/{stand_id}/reserve", response_model=ReservationOut, status_code=201)
 async def exec_reserve(

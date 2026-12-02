@@ -1,0 +1,11 @@
+---
+/**
+ * Plano y reservas (docs/03 §4.6).
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import ExecPlan from '../../components/panel/ExecPlan.tsx';
+---
+
+<PanelLayout title="Plano y reservas" section="Plano" active="plano">
+  <ExecPlan client:load />
+</PanelLayout>

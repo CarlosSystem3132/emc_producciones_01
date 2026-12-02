@@ -1,0 +1,11 @@
+---
+/**
+ * Mi perfil (docs/03 §4.11).
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import ExecProfile from '../../components/panel/ExecProfile.tsx';
+---
+
+<PanelLayout title="Mi perfil" section="Perfil" active="perfil">
+  <ExecProfile client:load />
+</PanelLayout>

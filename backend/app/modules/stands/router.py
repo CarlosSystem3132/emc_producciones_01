@@ -211,9 +211,14 @@ async def exec_list_stands(
     user: User = Depends(require_roles("ejecutivo")),
 ) -> list[StandClientOut]:
     result = await session.execute(select(Stand).order_by(Stand.code))
+    zones = {
+        zone.id: zone.name
+        for zone in (await session.execute(select(Zone))).scalars().all()
+    }
     out: list[StandClientOut] = []
     for stand in result.scalars().all():
         item = StandClientOut.model_validate(stand)
+        item.zone_name = zones.get(stand.zone_id, "")
         lead_id = stand.held_by_lead_id
         if lead_id is None:
             lead_id = (await session.execute(

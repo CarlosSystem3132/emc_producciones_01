@@ -1,0 +1,11 @@
+---
+/**
+ * Mi cartera (docs/03 §4.5).
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import ExecPortfolio from '../../components/panel/ExecPortfolio.tsx';
+---
+
+<PanelLayout title="Mi cartera" section="Cartera" active="cartera">
+  <ExecPortfolio client:load />
+</PanelLayout>

@@ -1,0 +1,11 @@
+---
+/**
+ * Notificaciones y comunicados (docs/03 §4.9).
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import ExecNotifications from '../../components/panel/ExecNotifications.tsx';
+---
+
+<PanelLayout title="Notificaciones" section="Notificaciones" active="notificaciones">
+  <ExecNotifications client:load />
+</PanelLayout>

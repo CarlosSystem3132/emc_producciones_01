@@ -21,6 +21,61 @@ from app.modules.assignment.service import OPEN_STAGES
 router = APIRouter(prefix="/v1/exec", tags=["inicio"])
 
 
+@router.get("/profile")
+async def get_profile(
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(require_roles("ejecutivo")),
+) -> dict:
+    """Perfil propio (docs/03 §4.11)."""
+    from app.models.identity import ExecutiveProfile
+
+    profile = await session.get(ExecutiveProfile, user.id)
+    return {
+        "email": user.email,
+        "full_name": user.full_name,
+        "display_name": profile.display_name if profile else user.full_name,
+        "job_title": profile.job_title if profile else "",
+        "experience": profile.experience if profile else "",
+        "whatsapp_e164": profile.whatsapp_e164 if profile else "",
+        "public_email": (profile.public_email if profile else None) or "",
+        "accepts_assignments": profile.accepts_assignments if profile else True,
+        "sales_goal": float(profile.sales_goal) if profile and profile.sales_goal else None,
+    }
+
+
+@router.put("/profile")
+async def update_profile(
+    payload: dict,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(require_roles("ejecutivo")),
+) -> dict:
+    """Actualiza el perfil propio.
+
+    El WhatsApp aparece en documentos y enlaces `wa.me`: su cambio requiere
+    confirmación del administrador (docs/03 §4.11) y por eso se rechaza aquí.
+    """
+    from app.core.errors import validation_error
+    from app.models.identity import ExecutiveProfile
+    from app.modules.users import service as users_service
+
+    profile = await session.get(ExecutiveProfile, user.id)
+    requested = (payload.get("whatsapp_e164") or "").strip()
+    if profile is not None and requested and requested != profile.whatsapp_e164:
+        raise validation_error({
+            "whatsapp_e164": "El cambio de WhatsApp requiere confirmación del administrador."
+        })
+    if payload.get("full_name"):
+        user.full_name = str(payload["full_name"]).strip()
+    await users_service.update_profile(
+        session, user,
+        {k: v for k, v in payload.items()
+         if k in ("display_name", "job_title", "experience", "public_email") and v is not None},
+        by_user=user.id,
+    )
+    await session.flush()
+    return await get_profile(session=session, user=user)
+
+
 @router.get("/home")
 async def home(
     session: AsyncSession = Depends(get_session),

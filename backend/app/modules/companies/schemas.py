@@ -71,6 +71,8 @@ class CompanyOut(BaseModel):
     do_not_contact: bool
     status: str
     created_at: datetime
+    rubro_name: str | None = None
+    last_activity_at: datetime | None = None
     contact: ContactOut | None = None
 
     model_config = {"from_attributes": True}

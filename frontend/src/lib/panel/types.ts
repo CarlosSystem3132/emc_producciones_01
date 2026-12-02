@@ -162,6 +162,8 @@ export interface CompanyOut {
   do_not_contact: boolean;
   status: string;
   created_at: string;
+  rubro_name: string | null;
+  last_activity_at: string | null;
   contact: ContactOut | null;
 }
 
@@ -171,6 +173,7 @@ export interface StandOut {
   id: string;
   code: string;
   zone_id: string;
+  zone_name: string;
   type: string;
   area_m2: string;
   price_per_m2: string;
@@ -193,4 +196,121 @@ export interface ProblemDetail {
   title: string;
   detail: string;
   errors?: Record<string, string>;
+}
+
+// --- Mi cartera (docs/03 §4.5) -----------------------------------------------
+
+/** Rubro del catálogo (para formularios de empresa). */
+export interface RubroOut {
+  id: string;
+  name: string;
+  priority: number;
+  active: boolean;
+}
+
+// --- Reservas y ventas (docs/03 §4.6) ----------------------------------------
+
+export interface ReservationRow {
+  id: string;
+  lead_id: string;
+  stand_id: string;
+  package_id: string | null;
+  executive_id: string;
+  status: 'reservado' | 'vendido' | 'cancelado';
+  reserved_at: string;
+  sold_at: string | null;
+  total_amount: string | null;
+  advance_amount: string | null;
+  currency: string;
+  notes: string;
+  stand_code: string;
+  lead_code: string;
+  company_name: string;
+}
+
+// --- Mi perfil (docs/03 §4.11) -----------------------------------------------
+
+export interface ProfileOut {
+  email: string;
+  full_name: string;
+  display_name: string;
+  job_title: string;
+  experience: string;
+  whatsapp_e164: string;
+  public_email: string;
+  accepts_assignments: boolean;
+  sales_goal: number | null;
+}
+
+// --- Dashboards (docs/03 §3.1 y §5) -------------------------------------------
+
+export interface ExecutiveLoad {
+  user_id: string;
+  full_name: string;
+  abiertas: number;
+  ventas: number;
+  monto_vendido: number;
+  meta: number | null;
+  ultima_actividad: string | null;
+  accepts_assignments: boolean;
+}
+
+export interface AdminDashboard {
+  ocupacion: {
+    total: number;
+    por_estado: Record<string, number>;
+    porcentaje_ocupado: number;
+    avance_meta: number;
+    por_zona: Array<Record<string, number | string>>;
+    por_tipo: Array<Record<string, number | string>>;
+  };
+  ventas: { monto_vendido: number; anticipos: number };
+  embudo: Record<string, number>;
+  leads_nuevos: { hoy: number; semana: number; sin_primer_contacto: number };
+  carga_por_ejecutivo: ExecutiveLoad[];
+  alertas: { sin_leer: number };
+  graficos: {
+    leads_por_rubro: Array<{ rubro: string; leads: number }>;
+    leads_por_pais: Array<{ pais: string; leads: number }>;
+  };
+}
+
+export interface PresidenciaDashboard {
+  ocupacion: AdminDashboard['ocupacion'];
+  ventas: AdminDashboard['ventas'];
+  embudo: Record<string, number>;
+  leads_nuevos: AdminDashboard['leads_nuevos'];
+  ranking_ejecutivos: ExecutiveLoad[];
+}
+
+// --- Importación (docs/03 §3.4 y §4.5) ----------------------------------------
+
+export interface ImportRowOut {
+  row_number: number;
+  result: 'ok' | 'duplicado' | 'error';
+  error: string;
+  data: Record<string, unknown>;
+}
+
+export interface ImportSummary {
+  id: string;
+  filename: string;
+  status: string;
+  total: number;
+  ok: number;
+  duplicates: number;
+  errors: number;
+  created_at: string;
+}
+
+export interface ImportDetail {
+  summary: ImportSummary;
+  rows: ImportRowOut[];
+}
+
+export interface ImportResult {
+  nuevas: number;
+  duplicadas: number;
+  errores: number;
+  sin_contacto: number;
 }

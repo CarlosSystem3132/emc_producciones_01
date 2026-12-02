@@ -238,7 +238,7 @@ async def bulk_reassign(
         )
         for lead in result.scalars().all():
             await reassign(session, lead, to_executive, by_user=by_user,
-                           reason="reasignacion_masiva")
+                        reason="reasignacion_masiva")
         count += 1
     await write_audit(
         session, action="empresas_reasignadas", entity="companies",

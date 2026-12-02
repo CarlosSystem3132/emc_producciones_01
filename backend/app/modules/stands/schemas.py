@@ -61,6 +61,7 @@ class StandOut(BaseModel):
 class StandClientOut(StandOut):
     """Vista del ejecutivo: incluye cliente solo en sus propios stands."""
 
+    zone_name: str = ""
     lead_code: str | None = None
     company_name: str | None = None
 

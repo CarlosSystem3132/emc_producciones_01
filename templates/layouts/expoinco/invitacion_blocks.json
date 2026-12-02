@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "nota": "Contenido inicial de los bloques editables de la invitación comercial (docs/07 §6.7): es el texto del layout invitacion.html.j2. El backend lo usa para sembrar la plantilla y como respaldo del render; design/render_test.py lo usa como datos de muestra. Los textos los edita el administrador en Plantillas.",
+  "blocks": [
+    {"id": "titulo_antes", "tipo": "texto", "locked": false, "contenido": "Posicione a "},
+    {"id": "titulo_despues", "tipo": "texto", "locked": false, "contenido": "en EXPOINCO Internacional {{ evento.anio }}"},
+    {"id": "intro", "tipo": "texto_formato", "locked": false, "contenido": "<strong>EMC Producciones</strong>, corporación boliviano-americana con más de 20 años de trayectoria en ferias de gran magnitud y respaldo legal en Estados Unidos mediante su <strong>LLC en Florida</strong>, instala su punto de atención estratégica en el centro histórico y financiero de Santa Cruz de la Sierra ({{ remitente.direccion }}). Su objetivo: atender personalmente y cerrar alianzas con urbanizaciones, desarrolladoras inmobiliarias, constructoras y empresas proveedoras de maquinaria pesada, materiales, herramientas e insumos."},
+    {"id": "seccion_paquetes", "tipo": "texto", "locked": false, "contenido": "Paquetes de posicionamiento y auspicio"},
+    {"id": "seccion_valor", "tipo": "texto", "locked": false, "contenido": "Propuesta de valor para el empresario cruceño"},
+    {"id": "valor_1_titulo", "tipo": "texto", "locked": false, "contenido": "Seguridad financiera"},
+    {"id": "valor_1_texto", "tipo": "texto_formato", "locked": false, "contenido": "Tarifa fijada en dólares al tipo de cambio oficial. Totalmente equipado: panelería, energía eléctrica, limpieza, seguridad y cenefa."},
+    {"id": "valor_2_titulo", "tipo": "texto", "locked": false, "contenido": "Conquista de nuevos mercados"},
+    {"id": "valor_2_texto", "tipo": "texto_formato", "locked": false, "contenido": "Acceso directo a miles de inversionistas y compradores reales en la ciudad de mayor crecimiento demográfico y dinamismo comercial del occidente boliviano."},
+    {"id": "valor_3_titulo", "tipo": "texto", "locked": false, "contenido": "Puente directo hacia EE. UU."},
+    {"id": "valor_3_texto", "tipo": "texto_formato", "locked": false, "contenido": "Visibilidad binacional y acceso preferencial para las ediciones itinerantes de Cochabamba, Santa Cruz y Miami, Florida."},
+    {"id": "cta_titulo", "tipo": "texto", "locked": false, "contenido": "Reserve su ubicación en el plano"},
+    {"id": "cta_texto", "tipo": "texto_formato", "locked": false, "contenido": "Seleccione la ubicación de {{ empresa.razon_social }} en el plano, visite nuestra oficina o agende una reunión ejecutiva para asegurar los stands de mayor flujo antes del cierre de ubicaciones preferenciales."}
+  ]
+}

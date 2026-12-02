@@ -17,12 +17,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /srv/api
 
-COPY requirements.txt .
+# El contexto de construcción es la raíz del repositorio (ver docker-compose.yml
+# y render.yaml) para poder horneár el dataset canónico de stands.
+COPY backend/requirements.txt .
 RUN pip install -r requirements.txt
 
-COPY alembic.ini pyproject.toml ./
-COPY app ./app
-COPY migrations ./migrations
+COPY backend/alembic.ini backend/pyproject.toml ./
+COPY backend/app ./app
+COPY backend/migrations ./migrations
+COPY docs/data/stands-52.json data/stands-52.json
+COPY templates/ /srv/templates/
 
 RUN useradd --create-home --uid 10001 apimc
 USER apimc

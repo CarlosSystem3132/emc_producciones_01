@@ -5,6 +5,7 @@ services:
     name: emc-api
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
+    dockerContext: .          # raíz del repo: la imagen incluye docs/data/stands-52.json
     plan: free
     healthCheckPath: /health
     envVars:

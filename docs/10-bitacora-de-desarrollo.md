@@ -7,6 +7,94 @@ Estado y decisiones por fase: `backend/README.md`.
 
 ---
 
+## 02-dic-2026 — Fase 3 (backend): plantillas, documentos y difusión
+
+**Base:** Fase 2 verificada. Alcance: `docs/09` §1 Fase 3 («Documentos y
+difusión») en backend, según `docs/03` §3.13–§3.15, §4.7–§4.8, `docs/07` §5–§6
+y los flujos AF-06/07/08/15 de `docs/06`.
+
+### Implementado
+
+1. **Modelo y migración** (`a7c3e5f1b2d4`): tablas `campaigns` y `approvals`;
+   `outbound_messages.campaign_id`/`document_id` pasan a claves foráneas.
+2. **Bloques** (`documents/blocks.py`): lista blanca de variables (`docs/07`
+   §5), saneamiento (`texto` escapa HTML; `texto_formato`/`clausula` solo
+   etiquetas permitidas), rechazo de `{% %}` y variables ajenas, `block_locked`
+   y `block_unknown`, cláusulas vacías de contrato.
+3. **Plantillas** (`templates/`): CRUD, publicar/restaurar versiones,
+   predeterminada, duplicar, archivar, vista previa (PDF con datos de muestra o
+   correo) y tema editable (`GET/PUT /v1/admin/layouts/theme`).
+4. **Documentos** (`documents/`): asistente «Nuevo documento» (AF-07) con
+   snapshot de `docs/07` §5, estados `borrador|en_revision|aprobado|enviado|
+   anulado`, `approvals` + notificación al «Enviar a revisión», aprobación con
+   comentario, envío por correo (AF-08, cola + `outbound-ready`), enlace
+   firmado de 7 días para WhatsApp (`/v1/public/shared/{id}`), descarga con
+   marca de agua BORRADOR en contratos no aprobados y `preview` sin guardar.
+5. **Campañas** (`campaigns/`): CRUD, previsualización de destinatarios con
+   motivos de exclusión, programación por lotes (ventana 08:30–18:00 lunes a
+   sábado, lotes 8–12, intervalos 20–40 min, tope diario), prueba, pausa/
+   reanudación/cancelación, cola de envíos con cancelación, lista de exclusión
+   (AF-15) y cuentas de envío con prueba. `POST /v1/internal/campaigns/
+   followups` (N2 único por empresa) y workflow n8n `followups_n2`.
+6. **Invitación desde cartera** (AF-06): `POST /v1/exec/companies/invite`.
+7. **Semillas:** plantillas por defecto de los 6 tipos con las estructuras del
+   anexo §6; el contrato nace en Borrador con cláusulas vacías (bloqueadas).
+
+### Correcciones de diseño (misma entrega)
+
+- `invitacion.html.j2` recibe los textos editables como `bloques`
+  (`docs/07` §6.7); el contenido inicial vive en
+  `templates/layouts/expoinco/invitacion_blocks.json` (fuente única también
+  para `design/render_test.py`). El render test sigue en verde: 4 PDF de 1
+  página (Carta y A4), desborde y seguridad OK — sin cambios visuales.
+- `publish_version` sanea los bloques además de validarlos.
+
+### Verificación
+
+Pruebas funcionales nuevas (bloques, saneamiento, cláusulas, ciclo de estados,
+marca de agua, invitación comercial, plantillas, tema, segmentos con
+exclusiones, idempotencia de campañas, exclusión, N2 único, cola y cuentas) en
+verde junto con las existentes; `ruff` y `mypy` estricto limpios.
+
+### Pendientes
+
+- Frontend de las pantallas §3.13/§3.14/§3.15/§4.7/§4.8 (en curso en esta
+  entrega) y prueba de salida con el dueño («invitación a las 5 empresas…
+  contrato borrador aprobado»).
+- Salida a producción de la Fase 2 (cuentas del dueño).
+
+---
+
+## 02-dic-2026 — Corrección: semillas en Docker (dataset de stands)
+
+**Problema reportado por el dueño:** `docker compose exec api python -m
+app.seeds.seed` fallaba y el plano del frontend salía vacío.
+
+**Causa raíz:** `app/seeds/seed.py` resolvía el dataset como
+`parents[3]/docs/data/stands-52.json`; dentro del contenedor el código vive en
+`/srv/api/app/seeds/`, así que buscaba `/srv/docs/data/stands-52.json`, y el
+`Dockerfile` (contexto `./backend`) nunca copiaba `docs/` a la imagen.
+`FileNotFoundError` → 0 stands → `GET /v1/public/stands` devolvía `[]`.
+
+**Corrección (misma entrega):**
+
+1. `seed.py` resuelve el dataset por candidatos: `EMC_STANDS_JSON` →
+   `data/stands-52.json` horneado en la imagen → `docs/data/` del repositorio,
+   con error que lista las rutas probadas.
+2. `backend/Dockerfile` hornea `docs/data/stands-52.json` en
+   `/srv/api/data/stands-52.json`; el contexto de construcción pasa a la raíz
+   del repo (`docker-compose.yml` y `render.yaml` con `dockerContext: .`) y se
+   añade `.dockerignore` que aligera el contexto sin excluir el dataset.
+3. `docs/11` §2 (flujo de actualización con comandos) y `backend/README.md`
+   actualizados.
+
+**Verificación:** suite completa en verde (107 pruebas, incluidas las de
+semillas: idempotencia, distribución de 52 stands y no pisado de estado) y
+`ruff` limpio. Todos los stands se crean `disponible` y habilitado; una
+re-ejecución no toca el estado (lo gobierna la máquina de estados).
+
+---
+
 ## 02-dic-2026 — Fase 2 (completado): verificación, panel del administrador y Presidencia
 
 **Base:** el último commit heredado decía «Correcciones al backend y frontend,

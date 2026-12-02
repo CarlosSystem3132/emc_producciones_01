@@ -8,6 +8,7 @@ El filtro por propietario se aplica aquí, en la única capa de acceso a datos
 import uuid
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -366,3 +367,26 @@ async def exec_add_contact(
     company.contact_status = "con_contacto"
     await session.flush()
     return ContactOut.model_validate(contact)
+
+
+class InviteIn(BaseModel):
+    company_ids: list[uuid.UUID] = Field(min_length=1, max_length=50)
+
+
+@exec_router.post("/invite")
+async def exec_invite(
+    payload: InviteIn,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(require_roles("ejecutivo")),
+) -> dict[str, int]:
+    """«Enviar invitación» a empresas de la cartera (docs/04 §6.4, AF-06)."""
+    from app.modules.campaigns.service import invite_companies
+
+    for company_id in payload.company_ids:
+        company = await _company_or_404(session, company_id)
+        _require_own(user, company)
+    result = await invite_companies(
+        session, company_ids=list(payload.company_ids), by_user=user
+    )
+    await session.commit()
+    return result

@@ -84,8 +84,14 @@ def _free_margin_px(document) -> float:  # type: ignore[no-untyped-def]
     return float(footer.position_y - end)
 
 
-def render_document(template_name: str, context: dict, page: str = "letter") -> bytes:
-    """Renderiza un documento del layout EXPOINCO a PDF (una sola hoja)."""
+def render_document(
+    template_name: str, context: dict, page: str = "letter", watermark: str | None = None
+) -> bytes:
+    """Renderiza un documento del layout EXPOINCO a PDF (una sola hoja).
+
+    `watermark` superpone un texto diagonal (BORRADOR de contratos no
+    aprobados, `docs/03` §3.14) sin tocar los layouts.
+    """
     import weasyprint
     from jinja2 import FileSystemLoader, StrictUndefined
     from jinja2.sandbox import SandboxedEnvironment
@@ -95,6 +101,8 @@ def render_document(template_name: str, context: dict, page: str = "letter") -> 
     )
     env.filters["capitalizar"] = capitalizar
     html = env.get_template(template_name).render(pagina=page, **context)
+    if watermark:
+        html = _inject_watermark(html, watermark)
     document = weasyprint.HTML(
         string=html, base_url=LAYOUT_DIR.as_uri() + "/", url_fetcher=_build_fetcher()
     ).render()
@@ -106,3 +114,20 @@ def render_document(template_name: str, context: dict, page: str = "letter") -> 
         )
     pdf: bytes = document.write_pdf()
     return pdf
+
+
+_WATERMARK_STYLE = (
+    "<style>.wm{position:fixed;top:45%;left:8%;right:8%;text-align:center;"
+    "font:900 72px Montserrat,Arial,sans-serif;color:rgba(120,120,120,0.18);"
+    "transform:rotate(-28deg);letter-spacing:6px;z-index:99;}</style>"
+)
+
+
+def _inject_watermark(html: str, text: str) -> str:
+    import html as html_mod
+
+    div = f'{_WATERMARK_STYLE}<div class="wm">{html_mod.escape(text)}</div>'
+    idx = html.find(">", html.find("<body"))
+    if idx == -1:
+        return div + html
+    return html[: idx + 1] + div + html[idx + 1 :]

@@ -5,10 +5,11 @@ programaciones, espera plazos, envía el correo por SMTP y llama a `/v1/internal
 de la API. Sin reglas de negocio, sin acceso a la base de la aplicación y sin
 credenciales SMTP en la API.
 
-**Estado: Fase 2.** Los 5 workflows de la Fase 2 están versionados en
-`workflows/` (`docs/06` §4.2): `holds_timer`, `holds_sweep`, `dispatch_outbound`,
-`health_check` y `error_notify`. Los de la Fase 3+ (`followups_n2`,
-`import_classify`, `prospecting_extract`, `alerts`, `weekly_summary`,
+**Estado: Fases 2 y 3.** Están versionados en `workflows/` (`docs/06` §4.2):
+los 5 de la Fase 2 (`holds_timer`, `holds_sweep`, `dispatch_outbound`,
+`health_check`, `error_notify`) y `followups_n2` (Fase 3, diario 09:00 lunes a
+sábado → `POST /v1/internal/campaigns/followups`). Los de la Fase 4+
+(`import_classify`, `prospecting_extract`, `alerts`, `weekly_summary`,
 `backup_check`, `cleanup`) llegan con sus fases.
 
 ## Importar los workflows

@@ -20,7 +20,10 @@ services:
 
   api:
     build:
-      context: ./backend
+      # Contexto en la raíz del repo para incluir docs/data/stands-52.json
+      # en la imagen (ver backend/Dockerfile).
+      context: .
+      dockerfile: backend/Dockerfile
     env_file:
       - .env
     environment:
@@ -34,7 +37,7 @@ services:
 
   n8n:
     # Versión fija de n8n Community (docs/08 §4). Ajustar al número validado antes de producción.
-    image: n8nio/n8n:1.72.1
+    image: n8nio/n8n:2.49.7
     environment:
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-dev-only-n8n-key-cambiar}
       DB_TYPE: postgresdb

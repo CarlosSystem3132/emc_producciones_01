@@ -35,6 +35,18 @@ las cuentas del dueño y la guía de `docs/11` §3) y los pendientes de decisió
 señalados en `backend/README.md`. Detalle de alcance y decisiones:
 `backend/README.md` y `docs/11-informe-fase-2-y-despliegue-docker.md`.
 
+La **Fase 3 (documentos y difusión)** está implementada en backend (02-dic-2026,
+con visto bueno del dueño para avanzar sin cerrar aún la salida a producción de
+la Fase 2): plantillas con bloques y versiones (§3.13, `docs/07` §5–§6),
+asistente «Nuevo documento» con ciclo Borrador/En revisión/Aprobado/Enviado y
+marca de agua en contratos (AF-07/08), campañas por lotes con lista de
+exclusión (AF-06/15), seguimiento N2 (`followups_n2`) y envío de invitaciones
+desde la cartera. **126 pruebas en verde**, ruff y mypy limpios;
+`design/render_test.py` en verde (diseño EXPOINCO intacto). El frontend de las
+pantallas §3.13–§3.15 y §4.7–§4.8 se entrega en esta misma fase. Queda la
+prueba de salida con el dueño («invitación a las 5 empresas de la base sin
+incidentes; contrato borrador aprobado»).
+
 El siguiente alcance de código es la **Fase 3 (documentos y difusión)**, pero no
 se comienza sin el visto bueno del dueño: primero se cierra la salida a
 producción de la Fase 2 (`docs/09-plan-de-desarrollo.md` §1).

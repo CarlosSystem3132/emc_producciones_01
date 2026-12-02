@@ -101,9 +101,12 @@ docs/data/stands-52.json  →  semillas  →  PostgreSQL  →  API  →  plano y
    `price_per_m2`, `map_ref` (coordenadas `x`, `y`, `tx`, `ty` del plano) y
    `notes`. Cifras: 36 interiores + 16 exteriores (`docs/01` §5).
 2. **Semillas** — `python -m app.seeds.seed` (o `docker compose exec api python
-   -m app.seeds.seed`). Idempotente: hace *upsert* por `code` (clave natural):
-   crea el stand si no existe y, si existe, **sincroniza solo el catálogo**
-   (zona, tipo, área, precio por m², coordenadas del plano, notas).
+   -m app.seeds.seed`). El dataset se resuelve en este orden: variable
+   `EMC_STANDS_JSON` → la copia horneada en la imagen
+   (`/srv/api/data/stands-52.json`, `backend/Dockerfile`) → `docs/data/` del
+   repositorio (desarrollo local). Idempotente: hace *upsert* por `code` (clave
+   natural): crea el stand si no existe y, si existe, **sincroniza solo el
+   catálogo** (zona, tipo, área, precio por m², coordenadas del plano, notas).
    - **No toca el estado** (`status`, `enabled`): reservas, ventas, bloqueos e
      inhabilitaciones son de la máquina de estados y se registran con
      `stand_events` + `audit_log`. Una re-ejecución jamás las borra.
@@ -127,9 +130,21 @@ docs/data/stands-52.json  →  semillas  →  PostgreSQL  →  API  →  plano y
 ### Flujo de actualización cuando el dueño confirme el dataset
 
 1. Editar `docs/data/stands-52.json` (altas, bajas, precios, coordenadas).
-2. Ejecutar las semillas (crea/actualiza por `code`).
+2. Reconstruir la imagen y ejecutar las semillas (el JSON va horneado en la
+   imagen; sin reconstruir, el contenedor seguiría con el dataset antiguo):
+
+   ```bash
+   docker compose up -d --build api                 # imagen nueva con el JSON nuevo
+   docker compose exec api python -m app.seeds.seed # crea/actualiza por code
+   ```
+
+   En desarrollo local sin Docker: `.venv/bin/python -m app.seeds.seed` desde
+   `backend/` (lee `docs/data/` del repositorio). Ruta alternativa en cualquier
+   entorno: definir `EMC_STANDS_JSON` con la ruta del archivo.
 3. Verificar: `GET /v1/public/stands` debe devolver 52 filas con el `map`
    nuevo; el plano público y el panel lo muestran sin desplegar el frontend.
+   Si el plano sale vacío, las semillas no corrieron (0 stands en la base):
+   revisar el error de `app.seeds.seed` y repetir el paso 2.
 
 > **Advertencia:** una re-ejecución de semillas también restablece a los valores
 > por defecto los **paquetes, rubros, ajustes (`organization_settings`) y el

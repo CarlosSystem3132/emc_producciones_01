@@ -12,6 +12,8 @@ Antes de producción el administrador registra los datos reales en Configuració
 
 import asyncio
 import json
+import os
+import re
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -30,7 +32,31 @@ from app.models.identity import Event, ExecutiveProfile, OrganizationSetting, Se
 from app.models.inventory import Package, Stand, Zone
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-STANDS_JSON = REPO_ROOT / "docs" / "data" / "stands-52.json"
+
+
+def _stands_json_path() -> Path:
+    """Resuelve el dataset de stands en cualquier entorno.
+
+    Orden: variable `EMC_STANDS_JSON` → ruta horneada del contenedor
+    (`/srv/api/data/stands-52.json`, ver `backend/Dockerfile`) → ruta del
+    repositorio para desarrollo local (`docs/data/stands-52.json`).
+    """
+    candidates = [
+        Path(os.environ["EMC_STANDS_JSON"]) if os.environ.get("EMC_STANDS_JSON") else None,
+        Path(__file__).resolve().parents[2] / "data" / "stands-52.json",
+        REPO_ROOT / "docs" / "data" / "stands-52.json",
+    ]
+    for candidate in candidates:
+        if candidate is not None and candidate.is_file():
+            return candidate
+    tried = " · ".join(str(c) for c in candidates if c is not None)
+    raise FileNotFoundError(
+        f"No se encontró docs/data/stands-52.json (probado: {tried}). "
+        "Define EMC_STANDS_JSON con la ruta del dataset."
+    )
+
+
+STANDS_JSON = _stands_json_path()  # se resuelve al importar: error claro si falta el dataset
 
 # Credenciales de DESARROLLO (documentadas en backend/README.md; el usuario las cambia).
 DEV_PASSWORDS = {
@@ -456,37 +482,171 @@ async def seed_companies(session: AsyncSession) -> int:
     return count
 
 
+def _constancia_body() -> list[dict[str, Any]]:
+    return [dict(b) for b in CONSTANCIA_BODY]
+
+
+INVITACION_SUBJECT = "Invitación a exponer en la Expo Inmobiliaria y Construcción EMC El Alto 2027"
+
+
+def _invitacion_body() -> list[dict[str, Any]]:
+    """Estructura de `docs/03` §6.1 (rama fija; la frase personalizada llega
+    con el agente de Difusión de la Fase 4)."""
+    return [
+        {
+            "id": "cuerpo", "tipo": "texto", "locked": False,
+            "contenido": (
+                "Estimado/a {{ contacto.nombre }}:\n\n"
+                "Nos dirigimos a {{ empresa.razon_social }} por su actividad en el rubro de "
+                "{{ empresa.rubro }}.\n\n"
+                "EMC Producciones organiza la {{ evento.nombre }}, que se realizará en "
+                "{{ evento.lugar }} en {{ evento.fecha }}. Contamos con stands interiores y "
+                "espacios exteriores en cuatro zonas, con paquetes de participación de "
+                "distintos beneficios.\n\n"
+                "Puede ver el plano y la disponibilidad actual en {{ sitio.url }}.\n\n"
+                "Su ejecutivo de cuentas asignado:\n"
+                "{{ ejecutivo.nombre }} · {{ ejecutivo.cargo }}\n"
+                "WhatsApp: {{ ejecutivo.whatsapp }} · Correo: {{ ejecutivo.correo }}\n\n"
+                "Cordialmente,\n{{ remitente.razon_social }}\n{{ remitente.direccion }}\n\n"
+                "Si no desea recibir más información, responda con la palabra NO ENVIAR."
+            ),
+        }
+    ]
+
+
+def _invitacion_comercial_body() -> list[dict[str, Any]]:
+    """Bloques editables de la invitación PDF (docs/07 §6.7, texto del layout)."""
+    from app.modules.documents.service import load_invitacion_blocks
+
+    return load_invitacion_blocks()
+
+
+def _propuesta_body() -> list[dict[str, Any]]:
+    """Estructura de `docs/03` §6.3."""
+    return [
+        {"id": "portada", "tipo": "texto", "locked": False,
+         "contenido": "Propuesta de participación · {{ empresa.razon_social }} · {{ documento.fecha_emision }}"},
+        {"id": "evento", "tipo": "texto", "locked": False,
+         "contenido": "1. El evento: {{ evento.nombre }}, {{ evento.lugar }}, {{ evento.fecha }}"},
+        {"id": "stands", "tipo": "texto", "locked": False,
+         "contenido": "2. Stand(s) propuesto(s): {{ stand.codigo }} · zona {{ stand.zona }} · {{ stand.tipo }} · {{ stand.area_m2 }} m²"},
+        {"id": "paquete", "tipo": "texto", "locked": False,
+         "contenido": "3. Paquete {{ paquete.nombre }} (o stand con beneficios estándar): {{ paquete.beneficios }} {{ stand.beneficios_estandar }}"},
+        {"id": "inversion", "tipo": "texto", "locked": False,
+         "contenido": "4. Inversión: precio aplicado {{ total.precio_aplicado }} · descuento {{ total.descuento }} · total final {{ total.final }} en {{ moneda }}"},
+        {"id": "condiciones", "tipo": "texto_formato", "locked": False,
+         "contenido": "5. Condiciones comerciales: {{ condiciones.vigencia }} · {{ condiciones.pago }}"},
+        {"id": "pasos", "tipo": "texto", "locked": False,
+         "contenido": "6. Próximos pasos y contacto: {{ ejecutivo.nombre }} · {{ ejecutivo.whatsapp }} · {{ ejecutivo.correo }}"},
+    ]
+
+
+def _contrato_body() -> list[dict[str, Any]]:
+    """Estructura de `docs/03` §6.4. Las cláusulas vacías las carga el
+    administrador; sin ellas no se publica, genera ni envía el contrato."""
+    return [
+        {"id": "titulo", "tipo": "texto", "locked": False,
+         "contenido": "CONTRATO DE PARTICIPACIÓN COMO EXPOSITOR · {{ documento.codigo }}"},
+        {"id": "partes", "tipo": "texto_formato", "locked": False,
+         "contenido": "{{ remitente.razon_social }} (NIT {{ remitente.nit }}; {{ remitente.datos_legales }}) y {{ empresa.razon_social }} (NIT {{ empresa.nit }}); representante: {{ contacto.nombre }}"},
+        {"id": "objeto", "tipo": "texto", "locked": False,
+         "contenido": "Objeto: stand(s) {{ stand.codigo }}, paquete {{ paquete.nombre }}, evento {{ evento.nombre }}"},
+        {"id": "precio", "tipo": "texto", "locked": False,
+         "contenido": "Precio y forma de pago: {{ total.final }} {{ moneda }}; {{ condiciones.pago }}"},
+        {"id": "clausula_vigencia", "tipo": "clausula", "locked": True, "contenido": ""},
+        {"id": "clausula_obligaciones", "tipo": "clausula", "locked": True, "contenido": ""},
+        {"id": "clausula_cancelacion", "tipo": "clausula", "locked": True, "contenido": ""},
+        {"id": "clausula_jurisdiccion", "tipo": "clausula", "locked": True, "contenido": ""},
+        {"id": "firmas", "tipo": "texto", "locked": False,
+         "contenido": "Firmas: espacios para ambas partes"},
+    ]
+
+
+def _nutricion_body() -> list[dict[str, Any]]:
+    """Textos N1 y N2 de `docs/03` §6.5 (referencia editable)."""
+    return [
+        {"id": "n1", "tipo": "texto", "locked": False,
+         "contenido": (
+             "Asunto: Su stand fue liberado, ¿desea retomarlo?\n"
+             "Estimado/a {{ contacto.nombre }}: el bloqueo temporal del stand {{ stand.codigo }} "
+             "venció y el espacio volvió a estar disponible. Si todavía le interesa, puede volver "
+             "a seleccionarlo en {{ sitio.url }} o escribir a {{ ejecutivo.nombre }} "
+             "({{ ejecutivo.whatsapp }})."
+         )},
+        {"id": "n2", "tipo": "texto", "locked": False,
+         "contenido": (
+             "Asunto: Seguimos a su disposición para la {{ evento.nombre }}\n"
+             "Estimado/a {{ contacto.nombre }}: le escribimos nuevamente por la invitación a "
+             "exponer. Si desea ver el plano y los paquetes, están en {{ sitio.url }}. "
+             "{{ ejecutivo.nombre }} ({{ ejecutivo.whatsapp }}) puede atenderle."
+         )},
+    ]
+
+
+TEMPLATE_SEEDS: list[dict[str, Any]] = [
+    {"kind": "constancia", "name": "Constancia de solicitud de reserva",
+     "channel": "pdf", "layout_ref": "expoinco", "status": "activa",
+     "subject": "Recibimos su solicitud {{ documento.codigo }} — {{ evento.nombre }}",
+     "body": _constancia_body},
+    {"kind": "invitacion", "name": "Invitación por correo",
+     "channel": "correo_texto", "layout_ref": None, "status": "activa",
+     "subject": INVITACION_SUBJECT, "body": _invitacion_body},
+    {"kind": "invitacion_comercial", "name": "Invitación comercial (PDF)",
+     "channel": "pdf", "layout_ref": "invitacion", "status": "activa",
+     "subject": None, "body": _invitacion_comercial_body},
+    {"kind": "propuesta", "name": "Propuesta comercial",
+     "channel": "pdf", "layout_ref": "membrete", "status": "activa",
+     "subject": None, "body": _propuesta_body},
+    {"kind": "contrato", "name": "Contrato de participación",
+     "channel": "pdf", "layout_ref": "membrete", "status": "borrador",
+     "subject": None, "body": _contrato_body},
+    {"kind": "nutricion", "name": "Nutrición (N1 y N2)",
+     "channel": "correo_texto", "layout_ref": None, "status": "activa",
+     "subject": "Seguimos a su disposición", "body": _nutricion_body},
+]
+
+
 async def seed_documents(session: AsyncSession) -> dict[str, int]:
-    """Layout EXPOINCO y plantilla de la constancia (docs/03 §6.2, Fase 2)."""
+    """Layout EXPOINCO y plantillas por defecto (docs/03 §6, Fases 2–3)."""
     await upsert_by(session, Layout, "name", "expoinco", {"theme": {"pagina": "letter"}, "version": 1})
 
-    template = (await session.execute(
-        select(Template).where(Template.kind == "constancia", Template.is_default.is_(True))
-    )).scalars().first()
-    if template is None:
-        template = Template(
-            kind="constancia",
-            name="Constancia de solicitud de reserva",
-            channel="pdf",
-            layout_ref="expoinco",
-            is_default=True,
-            status="activa",
-        )
-        session.add(template)
-        await session.flush()
-    if template.current_version_id is None:
-        version = TemplateVersion(
-            template_id=template.id,
-            version=1,
-            subject="Recibimos su solicitud {{ documento.codigo }} — {{ evento.nombre }}",
-            body=CONSTANCIA_BODY,
-            variables_used=CONSTANCIA_VARIABLES,
-        )
-        session.add(version)
-        await session.flush()
-        template.current_version_id = version.id
-        template.status = "activa"
-    return {"layouts": 1, "plantillas": 1}
+    count = 0
+    for spec in TEMPLATE_SEEDS:
+        template = (await session.execute(
+            select(Template).where(Template.kind == spec["kind"], Template.is_default.is_(True))
+        )).scalars().first()
+        if template is None:
+            template = Template(
+                kind=spec["kind"],
+                name=spec["name"],
+                channel=spec["channel"],
+                layout_ref=spec.get("layout_ref"),
+                is_default=True,
+                status=spec.get("status", "activa"),
+            )
+            session.add(template)
+            await session.flush()
+        if template.current_version_id is None:
+            body = spec["body"]()
+            used = sorted({
+                match.group(1)
+                for block in body
+                for match in re.finditer(
+                    r"\{\{\s*([a-zA-Z_][\w.]*)", str(block.get("contenido") or "")
+                )
+            })
+            version = TemplateVersion(
+                template_id=template.id,
+                version=1,
+                subject=spec.get("subject"),
+                body=body,
+                variables_used=used,
+            )
+            session.add(version)
+            await session.flush()
+            template.current_version_id = version.id
+        count += 1
+    return {"layouts": 1, "plantillas": count}
 
 
 async def seed_faq(session: AsyncSession) -> int:

@@ -1,0 +1,14 @@
+# Contexto de construcción de la imagen de la API (raíz del repo).
+# El COPY del Dockerfile controla qué entra a la imagen; aquí solo se aligera
+# el contexto. NO excluir docs/: la imagen hornea docs/data/stands-52.json.
+.git
+**/__pycache__
+**/*.pyc
+frontend
+n8n
+design
+!templates/
+backend/.venv
+backend/.pg-build
+backend/.pgdata-test
+backend/.env

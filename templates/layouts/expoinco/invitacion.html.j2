@@ -1,15 +1,15 @@
-{# Invitación comercial de una hoja (diseño del HTML original). Paquetes y precios SIEMPRE desde datos; el texto fijo es contenido editable del administrador. #}
+{# Invitación comercial de una hoja (diseño del HTML original). Paquetes y precios SIEMPRE desde datos; los textos editables llegan como `bloques` (docs/07 §6.7), con su contenido inicial copiado del diseño. #}
 {% extends 'layout.html.j2' %}
 {% block cuerpo %}
 <div class="pane-inv">
   <div class="to"><div>Dirigido a: <strong>{{ empresa.razon_social }}</strong></div><div>{{ remitente.ciudad }}, {{ documento.fecha_emision_larga }}</div></div>
   <section>
-    <h1>Posicione a <span class="u">{{ empresa.razon_social }}</span> en EXPOINCO Internacional {{ evento.anio }}</h1>
-    <p class="lead"><strong>EMC Producciones</strong>, corporación boliviano-americana con más de 20 años de trayectoria en ferias de gran magnitud y respaldo legal en Estados Unidos mediante su <strong>LLC en Florida</strong>, instala su punto de atención estratégica en el centro histórico y financiero de Santa Cruz de la Sierra ({{ remitente.direccion }}). Su objetivo: atender personalmente y cerrar alianzas con urbanizaciones, desarrolladoras inmobiliarias, constructoras y empresas proveedoras de maquinaria pesada, materiales, herramientas e insumos.</p>
+    <h1>{{ bloques.titulo_antes|safe }}<span class="u">{{ empresa.razon_social }}</span> {{ bloques.titulo_despues|safe }}</h1>
+    <p class="lead">{{ bloques.intro|safe }}</p>
   </section>
   <section class="cols">
     <div>
-      <h2 class="sec">Paquetes de posicionamiento y auspicio</h2>
+      <h2 class="sec">{{ bloques.seccion_paquetes|safe }}</h2>
       <div class="pkgs">
         {% for p in paquetes %}
         <div class="pk {{ p.clave }}">
@@ -20,18 +20,18 @@
       </div>
     </div>
     <div>
-      <h2 class="sec">Propuesta de valor para el empresario cruceño</h2>
+      <h2 class="sec">{{ bloques.seccion_valor|safe }}</h2>
       <div class="side">
         <div class="pc"><div class="pc-top"><span class="big">{{ stand.precio_m2_fmt }}</span><span class="unit">{{ moneda }} por m²</span></div>
-          <h3>Seguridad financiera</h3><p>Tarifa fijada en dólares al tipo de cambio oficial. Totalmente equipado: panelería, energía eléctrica, limpieza, seguridad y cenefa.</p></div>
-        <div class="ben"><span class="disc">{{ icon('trend', '#2B2B2B') }}</span><div><h3>Conquista de nuevos mercados</h3><p>Acceso directo a miles de inversionistas y compradores reales en la ciudad de mayor crecimiento demográfico y dinamismo comercial del occidente boliviano.</p></div></div>
-        <div class="ben"><span class="disc">{{ icon('bridge', '#2B2B2B') }}</span><div><h3>Puente directo hacia EE. UU.</h3><p>Visibilidad binacional y acceso preferencial para las ediciones itinerantes de Cochabamba, Santa Cruz y Miami, Florida.</p></div></div>
+          <h3>{{ bloques.valor_1_titulo|safe }}</h3><p>{{ bloques.valor_1_texto|safe }}</p></div>
+        <div class="ben"><span class="disc">{{ icon('trend', '#2B2B2B') }}</span><div><h3>{{ bloques.valor_2_titulo|safe }}</h3><p>{{ bloques.valor_2_texto|safe }}</p></div></div>
+        <div class="ben"><span class="disc">{{ icon('bridge', '#2B2B2B') }}</span><div><h3>{{ bloques.valor_3_titulo|safe }}</h3><p>{{ bloques.valor_3_texto|safe }}</p></div></div>
       </div>
     </div>
   </section>
   <section class="cta">
     <div class="qr">{{ qr_svg|safe }}</div>
-    <div class="cta-copy"><b>Reserve su ubicación en el plano</b><span>Seleccione la ubicación de {{ empresa.razon_social }} en el plano, visite nuestra oficina o agende una reunión ejecutiva para asegurar los stands de mayor flujo antes del cierre de ubicaciones preferenciales.</span>
+    <div class="cta-copy"><b>{{ bloques.cta_titulo|safe }}</b><span>{{ bloques.cta_texto|safe }}</span>
       {% if condiciones.vigencia %}<div class="vg">{{ condiciones.vigencia }}</div>{% endif %}</div>
     <div class="cta-btns">
       <a class="btn-l g" href="{{ remitente.whatsapp_url }}">{{ icon('chat', '#2B2B2B') }} Reservar por WhatsApp</a>

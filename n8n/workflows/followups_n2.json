@@ -1,0 +1,75 @@
+{
+ "name": "followups_n2",
+ "nodes": [
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "cronExpression",
+       "expression": "0 9 * * 1-6"
+      }
+     ]
+    }
+   },
+   "id": "a1b2c3d4-0061-4000-8000-000000000061",
+   "name": "Diario 09:00 (ventana)",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    -260,
+    0
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "={{ $vars.EMC_API_URL }}/v1/internal/campaigns/followups",
+    "sendHeaders": true,
+    "headerParameters": {
+     "parameters": [
+      {
+       "name": "X-Internal-Key",
+       "value": "={{ $vars.EMC_INTERNAL_KEY }}"
+      }
+     ]
+    },
+    "options": {
+     "timeout": 90000,
+     "retry": {
+      "retry": {
+       "maxTries": 3,
+       "waitBetween": 30000
+      }
+     }
+    }
+   },
+   "id": "a1b2c3d4-0062-4000-8000-000000000062",
+   "name": "Programar seguimientos N2",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    -40,
+    0
+   ]
+  }
+ ],
+ "connections": {
+  "Diario 09:00 (ventana)": {
+   "main": [
+    [
+     {
+      "node": "Programar seguimientos N2",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionTimeout": 300,
+  "timezone": "America/La_Paz"
+ },
+ "active": false
+}

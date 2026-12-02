@@ -183,6 +183,20 @@ async def alerts_system(
     return {"created": created}
 
 
+# --- AF-06: seguimiento N2 ---------------------------------------------------
+
+@router.post("/campaigns/followups", dependencies=[Depends(require_internal_key)])
+async def campaigns_followups(
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Recordatorio único por empresa tras `followup_days` (`followups_n2`)."""
+    from app.modules.campaigns.service import run_followups
+
+    scheduled = await run_followups(session)
+    await log_run(session, "followups_n2", processed=scheduled)
+    return {"scheduled": scheduled}
+
+
 # --- Salud ------------------------------------------------------------------
 
 @router.get("/health", dependencies=[Depends(require_internal_key)])

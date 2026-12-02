@@ -3,11 +3,12 @@
 API FastAPI + PostgreSQL (SQLAlchemy 2.0 async + Alembic). Stack definitivo: `docs/09`.
 Arquitectura y estructura: `docs/02` §1.4. Modelo de datos: `docs/04`.
 
-**Estado: Fase 0 (Fundamentos), Fase 1 (núcleo comercial) y la Fase 2 implementadas**
-en backend y en el frontend (flujo público, panel del ejecutivo completo, panel
-administrador básico y Presidencia). De la Fase 2 queda la **salida a
-producción** (`docs/09` §1; guía en `docs/11` §3) y los huecos de contrato
-señalados más abajo. No se adelantan otras fases.
+**Estado: Fases 0, 1, 2 y 3 implementadas** en backend y frontend (la Fase 3
+completa su frontend en esta entrega; ver `docs/10-bitacora-de-desarrollo.md`).
+De la Fase 3 queda la **prueba de salida** con el dueño («invitación a las 5
+empresas de la base sin incidentes; contrato borrador aprobado») y la salida a
+producción de la Fase 2 (`docs/09` §1; guía en `docs/11` §3). No se adelantan
+otras fases.
 
 ## Estructura
 
@@ -36,7 +37,9 @@ backend/
 │   │   ├── reservations/      # reservas, ventas y venta directa
 │   │   ├── imports/           # importación Excel/CSV con duplicados (AF-05)
 │   │   ├── duplicates/        # cola de duplicados (decide el administrador)
-│   │   ├── documents/         # constancia y render PDF EXPOINCO (AF-07)
+│   │   ├── documents/         # constancia, asistente «Nuevo documento» y render PDF EXPOINCO (AF-07/08)
+│   │   ├── templates/         # plantillas, versiones y tema (§3.13)
+│   │   ├── campaigns/         # campañas por lotes, exclusión y cuentas de envío (AF-06/15)
 │   │   ├── public/            # /v1/public/*: plano, solicitudes AF-01, WhatsApp AF-03
 │   │   ├── chat/              # chat de atención (AF-09: FAQ + degradación)
 │   │   ├── faq/               # preguntas frecuentes y conversaciones (admin)
@@ -79,6 +82,9 @@ API en <http://localhost:8000> (OpenAPI en `/docs`). Compose completo
 Idempotentes: se pueden ejecutar N veces sin duplicar datos. Cargan:
 
 - **52 stands** desde `docs/data/stands-52.json` (36 interiores, 16 exteriores).
+  El archivo se resuelve así: `EMC_STANDS_JSON` (variable de entorno) →
+  `data/stands-52.json` horneado en la imagen Docker → `docs/data/` del
+  repositorio (desarrollo local).
 - **Paquetes** Oro $us 2.500 (1 stand), Platino $us 4.500 (2) y Diamante $us 7.500 (4)
   con sus beneficios (datos del sitio publicado).
 - **Rubros** del directorio público (25 + «Otro»), **zonas** (este, oeste, norte, sur),
@@ -172,6 +178,24 @@ Errores: `application/problem+json` con `code` estable
 | Panel ejecutivo | `GET /v1/exec/home` (tarjetas, «Hoy», alertas), `GET /v1/exec/notifications`, `POST /{id}/read`, `POST /read-all` |
 | Interna (n8n) | `POST /v1/internal/holds/alert`, `/holds/expire`, `/outbound/claim`, `/outbound/{id}/result`, `GET /documents/{id}/pdf?claim_token=`, `POST /alerts/system`; `GET /v1/internal/health` (salud extendida); `GET /health/automation` (latido para cron-job.org) |
 
+## Endpoints de la Fase 3 (documentos y difusión)
+
+| Grupo | Rutas |
+|---|---|
+| Plantillas | `GET/POST /v1/admin/templates`, `GET /templates/{id}`, `POST /templates/{id}/versions` (publicar), `GET /templates/{id}/versions`, `POST /templates/{id}/versions/{vid}/restore`, `/default`, `/duplicate`, `/archive`, `/preview`; `GET/PUT /v1/admin/layouts/theme`; `GET /v1/exec/templates` y `POST /v1/exec/templates/{id}/preview` (solo lectura) |
+| Documentos | `GET/POST /v1/admin/documents`, `POST /documents/preview` (PDF sin guardar), `PATCH /documents/{id}`, `POST /documents/{id}/approve`, `/reject`, `/send`, `/void`, `GET /documents/{id}/download`; el ejecutivo añade `POST /documents/{id}/submit` y `GET /documents/{id}/share-link` (enlace firmado 7 días) |
+| Compartido | `GET /v1/public/shared/{id}?token=*** (PDF por enlace de WhatsApp, AF-08) |
+| Campañas | `GET/POST /v1/admin/campaigns`, `GET/PATCH /campaigns/{id}`, `POST /campaigns/{id}/preview`, `/test`, `/schedule`, `/pause`, `/resume`, `/cancel` |
+| Cola y exclusión | `GET /v1/admin/outbound`, `POST /outbound/{id}/cancel`; `GET/POST /v1/admin/suppression`, `DELETE /suppression/{id}` (AF-15) |
+| Cuentas de envío | `GET/POST /v1/admin/sender-accounts`, `POST /sender-accounts/{id}/test` |
+| Invitaciones | `POST /v1/exec/companies/invite` (cartera → cola de Difusión, AF-06) |
+| Interna (n8n) | `POST /v1/internal/campaigns/followups` (seguimiento N2, `followups_n2`) |
+
+Códigos de error nuevos: `block_locked`, `block_unknown`, `document_not_approved`,
+`document_locked`, `document_state`, `template_state`, `campaign_state`,
+`message_state`, `recipient_excluded`, `already_suppressed`,
+`contract_send_forbidden`.
+
 ## Variables de entorno
 
 Listado completo y valores por defecto: `.env.example` y `docs/08` §5.
@@ -230,6 +254,46 @@ Los secretos viven SOLO en variables de entorno (AGENTS.md regla 9).
 7. **Pruebas:** el esquema de la base de pruebas se vacía en cada ejecución para que la
    corrida sea determinista (el PostgreSQL embebido se reutiliza).
 8. **`python-multipart`:** nueva dependencia de ejecución (carga de archivos de importación).
+
+## Decisiones de la Fase 3
+
+1. **Bloques de la invitación comercial (docs/07 §6.7):** los textos iniciales
+   viven en `templates/layouts/expoinco/invitacion_blocks.json` (fuente única:
+   es el texto del layout) y `invitacion.html.j2` los recibe como `bloques`.
+   `design/render_test.py` pasa el mismo JSON: 1 página en Carta/A4 y las
+   comprobaciones de desborde y seguridad siguen en verde.
+2. **Saneamiento al publicar:** `publish_version` sanea cada bloque (`texto`
+   escapa HTML; `texto_formato`/`clausula` conservan solo etiquetas
+   permitidas) además de validar variables y sintaxis.
+3. **Estado inicial del documento (AF-07 paso 6):** contrato siempre
+   **Borrador**; lo demás nace **Aprobado** salvo que `documents.approval`
+   exija revisión para el tipo y lo cree un ejecutivo (el administrador aprueba
+   al confirmar). Editar un documento En revisión o Aprobado lo devuelve a
+   **Borrador**.
+4. **Descuentos del asistente:** el ejecutivo respeta `discount.exec_max_pct`;
+   sobre el tope el servicio lo rechaza con instrucción de gestionarlo con el
+   administrador (el flujo completo de `approvals` para descuentos llega con
+   la Fase 5).
+5. **Invitación comercial sin stands:** no usa items ni oportunidad; el
+   snapshot de `stand.*`/`paquete.*` sale de los paquetes activos y el precio
+   por m² (`docs/07` §5–§6.7). Las variables `stand.*` de documentos con varios
+   stands unen los valores distintos con `, `.
+6. **Envío de documentos (AF-08):** solo Aprobados; contratos solo los envía
+   el administrador; `outbound_messages` con `document_id`, `Reply-To` del
+   ejecutivo y cuerpo con sus datos; n8n descarga el PDF con `claim_token`.
+   Los contratos no aprobados se descargan con marca de agua **BORRADOR**.
+7. **Re-programar campañas es idempotente:** sin elegibles devuelve
+   `{scheduled: 0}` en lugar de error (la clave `{campaña}:{empresa}:{plantilla}`
+   impide duplicados).
+8. **Semillas:** plantillas por defecto de los 6 tipos con las estructuras del
+   anexo §6 de `docs/03`. El contrato nace en **Borrador** con cláusulas vacías
+   (bloqueadas): el administrador carga los textos legales y publica; sin eso
+   el sistema no genera ni envía contratos.
+9. **`followups_n2`** usa el texto N2 de `docs/03` §6.5 construido con datos
+   (igual criterio que el N1 de AF-02); un único recordatorio por empresa y
+   campaña (`idempotency_key = followup:{campaña}:{empresa}`).
+10. **WeasyPrint:** el PDF de contratos con marca de agua se superpone en
+    `documents/render.py` (sin tocar los layouts del diseño).
 
 ## Decisiones de la Fase 2
 

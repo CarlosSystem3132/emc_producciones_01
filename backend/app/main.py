@@ -31,11 +31,15 @@ from app.modules.announcements.router import exec_router as announcements_exec_r
 from app.modules.assignment.router import router as assignment_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
+from app.modules.campaigns.router import router as campaigns_router
 from app.modules.companies.router import admin_router as companies_admin_router
 from app.modules.companies.router import exec_router as companies_exec_router
 from app.modules.dashboard.router import admin_router as dashboard_admin_router
 from app.modules.dashboard.router import exec_router as reports_exec_router
 from app.modules.dashboard.router import presidencia_router as presidencia_router
+from app.modules.documents.router import admin_router as documents_admin_router
+from app.modules.documents.router import exec_router as documents_exec_router
+from app.modules.documents.router import shared_router as documents_shared_router
 from app.modules.duplicates.router import router as duplicates_router
 from app.modules.executive.router import router as executive_router
 from app.modules.faq.router import router as faq_router
@@ -53,6 +57,9 @@ from app.modules.reservations.router import exec_router as reservations_exec_rou
 from app.modules.settings.router import router as settings_router
 from app.modules.stands.router import admin_router as stands_admin_router
 from app.modules.stands.router import exec_router as stands_exec_router
+from app.modules.templates.router import admin_router as templates_admin_router
+from app.modules.templates.router import exec_router as templates_exec_router
+from app.modules.templates.router import theme_router as templates_theme_router
 from app.modules.users.router import router as users_router
 
 
@@ -120,6 +127,13 @@ def create_app() -> FastAPI:
     app.include_router(imports_admin_router)
     app.include_router(imports_exec_router)
     app.include_router(duplicates_router)
+    app.include_router(documents_admin_router)
+    app.include_router(documents_exec_router)
+    app.include_router(documents_shared_router)
+    app.include_router(templates_admin_router)
+    app.include_router(templates_exec_router)
+    app.include_router(templates_theme_router)
+    app.include_router(campaigns_router)
     app.include_router(audit_router)
 
     # Rutas de la Fase 2 (flujo público y panel del ejecutivo, docs/04 §6.1 y §6.4).

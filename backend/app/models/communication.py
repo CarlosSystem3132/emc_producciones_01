@@ -53,8 +53,12 @@ class OutboundMessage(TimestampsMixin, Base):
         ForeignKey("contacts.id", ondelete="SET NULL")
     )
     lead_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("leads.id", ondelete="SET NULL"))
-    campaign_id: Mapped[uuid.UUID | None] = mapped_column()   # FK campaigns (Fase 3)
-    document_id: Mapped[uuid.UUID | None] = mapped_column()   # FK documents (Fase 3)
+    campaign_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("campaigns.id", ondelete="SET NULL"), nullable=True
+    )
+    document_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="SET NULL"), nullable=True
+    )
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
     to_address: Mapped[str] = mapped_column(String(255), nullable=False)
     subject: Mapped[str] = mapped_column(String(255), nullable=False, server_default="")
@@ -73,6 +77,35 @@ class OutboundMessage(TimestampsMixin, Base):
     claim_token: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     idempotency_key: Mapped[str] = mapped_column(String(200), unique=True, nullable=False)
+
+
+class Campaign(TimestampsMixin, Base):
+    """Campaña de difusión por lotes (docs/04 §1.4, AF-06)."""
+
+    __tablename__ = "campaigns"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('borrador','programada','en_curso','pausada','finalizada','cancelada')",
+            name="ck_campaigns_status",
+        ),
+    )
+
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    segment: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default="{}")
+    template_version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("template_versions.id", ondelete="RESTRICT"), nullable=False
+    )
+    sender_account_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("sender_accounts.id", ondelete="SET NULL")
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="borrador")
+    daily_cap: Mapped[int] = mapped_column(Integer, nullable=False, server_default="50")
+    batch_size: Mapped[int] = mapped_column(Integer, nullable=False, server_default="10")
+    interval_min: Mapped[int] = mapped_column(Integer, nullable=False, server_default="20")
+    interval_max: Mapped[int] = mapped_column(Integer, nullable=False, server_default="40")
+    window: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default="{}")
+    followup_days: Mapped[int | None] = mapped_column(Integer)
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Notification(TimestampsMixin, Base):

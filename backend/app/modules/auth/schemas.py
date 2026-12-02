@@ -15,6 +15,19 @@ class PasswordChangeRequest(BaseModel):
     new_password: str = Field(min_length=10, max_length=128)
 
 
+class PasswordForgotRequest(BaseModel):
+    """Solicitud del enlace de restablecimiento (docs/03 §2)."""
+
+    email: EmailStr
+
+
+class PasswordResetRequest(BaseModel):
+    """Nueva contraseña con el enlace firmado (docs/03 §2)."""
+
+    token: str = Field(min_length=10, max_length=300)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
 class UserOut(BaseModel):
     id: uuid.UUID
     email: EmailStr

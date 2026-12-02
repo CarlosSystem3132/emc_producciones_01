@@ -17,7 +17,7 @@ from app.core.db import get_session
 from app.core.deps import require_roles
 from app.core.errors import forbidden, not_found, validation_error
 from app.core.pagination import paginate
-from app.models.commercial import Company, Lead, LeadItem
+from app.models.commercial import Company, Contact, Lead, LeadItem
 from app.models.identity import User
 from app.modules.leads import service as leads_service
 from app.modules.leads.schemas import (
@@ -31,6 +31,7 @@ from app.modules.leads.schemas import (
     PageOut,
     ReassignRequest,
     StageRequest,
+    TimelineEntryOut,
 )
 from app.modules.stands.service import Actor
 
@@ -54,17 +55,26 @@ def _require_owns(user: User, lead: Lead) -> None:
 
 
 def _lead_out(lead: Lead, company_name: str | None = None,
-              items: list[LeadItem] | None = None) -> LeadOut:
+              items: list[LeadItem] | None = None,
+              contact: Contact | None = None) -> LeadOut:
     out = LeadOut.model_validate(lead)
     out.company_name = company_name
+    if contact is not None:
+        out.contact_name = contact.full_name or ""
+        out.contact_email = contact.email or ""
+        out.contact_whatsapp = contact.whatsapp_e164 or ""
+        out.contact_phone = contact.phone or ""
     out.items = [LeadItemOut.model_validate(i) for i in (items or [])]
     return out
 
 
 async def _lead_detail(session: AsyncSession, lead: Lead) -> LeadOut:
     company = await session.get(Company, lead.company_id)
+    contact = await session.get(Contact, lead.contact_id) if lead.contact_id else None
     result = await session.execute(select(LeadItem).where(LeadItem.lead_id == lead.id))
-    return _lead_out(lead, company.legal_name if company else None, list(result.scalars().all()))
+    return _lead_out(
+        lead, company.legal_name if company else None, list(result.scalars().all()), contact
+    )
 
 
 async def _list(
@@ -98,12 +108,26 @@ async def _list(
         ts_column=Lead.created_at, id_column=Lead.id,
     )
     names: dict[uuid.UUID, str] = {}
+    contacts: dict[uuid.UUID, Contact] = {}
     if page.items:
         companies = (await session.execute(
             select(Company).where(Company.id.in_([lead.company_id for lead in page.items]))
         )).scalars().all()
         names = {c.id: c.legal_name for c in companies}
-    items = [_lead_out(lead, names.get(lead.company_id)) for lead in page.items]
+        contact_ids = [lead.contact_id for lead in page.items if lead.contact_id]
+        if contact_ids:
+            rows = (await session.execute(
+                select(Contact).where(Contact.id.in_(contact_ids))
+            )).scalars().all()
+            contacts = {c.id: c for c in rows}
+    items = [
+        _lead_out(
+            lead,
+            names.get(lead.company_id),
+            contact=contacts.get(lead.contact_id) if lead.contact_id else None,
+        )
+        for lead in page.items
+    ]
     return PageOut(items=items, next_cursor=page.next_cursor)
 
 
@@ -178,6 +202,24 @@ async def get_lead(
     lead = await _lead_or_404(session, lead_id)
     _require_owns(user, lead)
     return await _lead_detail(session, lead)
+
+
+@actions_router.get("/{lead_id}/timeline", response_model=list[TimelineEntryOut])
+async def get_lead_timeline(
+    lead_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    user: User = Depends(require_roles("ejecutivo")),
+) -> list[TimelineEntryOut]:
+    """Línea de tiempo de la ficha (docs/03 §4.4).
+
+    Actividades, etapas, documentos, envíos y avisos del sistema, de la más
+    reciente a la más antigua. Solo lectura: se carga por separado del detalle
+    para no penalizar el listado.
+    """
+    lead = await _lead_or_404(session, lead_id)
+    _require_owns(user, lead)
+    rows = await leads_service.lead_timeline(session, lead)
+    return [TimelineEntryOut.model_validate(row) for row in rows]
 
 
 @actions_router.patch("/{lead_id}", response_model=LeadOut)

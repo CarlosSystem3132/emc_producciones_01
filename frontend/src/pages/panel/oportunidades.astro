@@ -1,0 +1,11 @@
+---
+/**
+ * Mis oportunidades (docs/03 §4.2).
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import ExecLeads from '../../components/panel/ExecLeads.tsx';
+---
+
+<PanelLayout title="Mis oportunidades" section="Oportunidades" active="oportunidades">
+  <ExecLeads client:load />
+</PanelLayout>

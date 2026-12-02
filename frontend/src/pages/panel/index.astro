@@ -1,0 +1,11 @@
+---
+/**
+ * Inicio del panel (docs/03 §4.1).
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import ExecHome from '../../components/panel/ExecHome.tsx';
+---
+
+<PanelLayout title="Inicio" section="Inicio" active="inicio">
+  <ExecHome client:load />
+</PanelLayout>

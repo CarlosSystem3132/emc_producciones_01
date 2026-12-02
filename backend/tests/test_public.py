@@ -76,7 +76,13 @@ async def test_plano_paquetes_y_evento(client):
     stands = resp.json()
     assert len(stands) == 52
     primero = stands[0]
-    assert {"code", "zona", "tipo", "area_m2", "precio", "moneda", "estado"} <= set(primero)
+    assert {"id", "code", "zona", "tipo", "area_m2", "precio", "moneda", "estado"} <= set(primero)
+    # `id` es el UUID que el formulario devuelve en `stands[].stand_id` (AF-01).
+    assert uuid.UUID(primero["id"])
+    assert isinstance(primero["sector"], str)  # sector del plano, de `map_ref`
+    # Coordenadas SVG: el plano se dibuja desde la API (sin duplicar el dataset).
+    assert {"x", "y", "tx", "ty"} == set(primero["map"])
+    assert all(isinstance(v, (int, float)) for v in primero["map"].values())
 
     # ETag: la segunda consulta sin cambios responde 304 (docs/02 §1.3).
     etag = resp.headers["ETag"]
@@ -85,14 +91,43 @@ async def test_plano_paquetes_y_evento(client):
 
     resp = await client.get("/v1/public/packages")
     assert resp.status_code == 200
-    nombres = {p["name"] for p in resp.json()}
+    paquetes = resp.json()
+    nombres = {p["name"] for p in paquetes}
     assert {"Oro", "Platino", "Diamante"} <= nombres
+    # `id` es el UUID que el formulario devuelve en `stands[].package_id`.
+    assert all(uuid.UUID(p["id"]) for p in paquetes)
 
     resp = await client.get("/v1/public/event")
     assert resp.status_code == 200
     evento = resp.json()
     assert evento["fecha_inicio"] == "2027-04-21"
     assert evento["fecha_fin"] == "2027-04-23"
+
+
+async def test_rubros_publicos_solo_activos(client):
+    """El formulario necesita el catálogo de rubros (docs/03 §1.2).
+
+    Solo se publican los activos y no se filtra ningún dato administrativo. El
+    rubro de prueba se elimina al final: la base se comparte entre pruebas.
+    """
+    from app.models.commercial import Rubro
+
+    async with session_scope() as session:
+        inactivo = Rubro(name=f"Rubro inactivo {uuid.uuid4().hex[:6]}", priority=99, active=False)
+        session.add(inactivo)
+        await session.flush()
+        inactivo_id = inactivo.id
+
+    try:
+        resp = await client.get("/v1/public/rubros")
+        assert resp.status_code == 200
+        rubros = resp.json()
+        assert rubros, "los semillas cargan rubros activos"
+        assert all(set(r) == {"id", "name"} for r in rubros)
+        assert str(inactivo_id) not in {r["id"] for r in rubros}
+    finally:
+        async with session_scope() as session:
+            await session.delete(await session.get(Rubro, inactivo_id))
 
 
 # --- AF-01: solicitud web con bloqueo ------------------------------------------

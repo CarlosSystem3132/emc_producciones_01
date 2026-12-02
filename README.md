@@ -30,15 +30,15 @@ design/
   samples/                                  PDF y PNG de ejemplo generados por la prueba
 templates/
   layouts/expoinco/                         layouts: membrete, invitación comercial, CSS, fuentes, logo, iconos
-backend/                                    API FastAPI (Fase 0 implementada; ver backend/README.md)
-n8n/                                        workflows de automatización (desde la Fase 2)
-frontend/                                   sitio público Astro (Hostinger)
+backend/                                    API FastAPI (Fases 0–2; ver backend/README.md)
+n8n/                                        workflows de automatización (Fase 2)
+frontend/                                   sitio público Astro: plano conectado y solicitud (Fase 2)
 docker-compose.yml, render.yaml             entorno local y blueprint de despliegue
 ```
 
 El código vive en este repositorio: `frontend/` (sitio Astro), `backend/` (API FastAPI,
-Fase 0) y `n8n/` (workflows desde la Fase 2). El backend implementado se documenta en
-`backend/README.md`.
+Fases 0–2) y `n8n/` (workflows de la Fase 2). El backend implementado se documenta en
+`backend/README.md`; el avance por fecha está en `docs/10-bitacora-de-desarrollo.md`.
 
 ## Orden de lectura
 

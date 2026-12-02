@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError, not_found, validation_error
 from app.core.rate_limit import check_rate
 from app.core.turnstile import verify_turnstile
-from app.models.commercial import Company, Contact, Lead, LeadItem
+from app.models.commercial import Company, Contact, Lead, LeadItem, Rubro
 from app.models.documents import Document
 from app.models.identity import Event, ExecutiveProfile, User
 from app.models.inventory import Package, Stand, Zone
@@ -80,6 +80,9 @@ async def public_stands(session: AsyncSession) -> list[dict[str, Any]]:
     )
     payload = [
         {
+            # `id` es el que el formulario devuelve en `stands[].stand_id` (AF-01);
+            # `code` es la referencia visible para el cliente (docs/03 §1.1).
+            "id": str(stand.id),
             "code": stand.code,
             "zona": zone_name,
             "tipo": stand.type,
@@ -87,6 +90,13 @@ async def public_stands(session: AsyncSession) -> list[dict[str, Any]]:
             "precio": float(pricing_service.stand_price(stand)),
             "moneda": stand.currency,
             "estado": _public_status(stand),
+            "sector": (stand.map_ref or {}).get("sector", ""),
+            # Coordenadas SVG del plano: una sola fuente de verdad
+            # (docs/data/stands-52.json → semillas → API → plano).
+            "map": {
+                key: (stand.map_ref or {}).get(key)
+                for key in ("x", "y", "tx", "ty")
+            },
         }
         for stand, zone_name in rows.all()
     ]
@@ -106,6 +116,8 @@ async def public_packages(session: AsyncSession) -> list[dict[str, Any]]:
     )
     return [
         {
+            # `id` es el que el formulario devuelve en `stands[].package_id`.
+            "id": str(p.id),
             "name": p.name,
             "price": float(p.price),
             "moneda": p.currency,
@@ -115,6 +127,18 @@ async def public_packages(session: AsyncSession) -> list[dict[str, Any]]:
         }
         for p in result.scalars().all()
     ]
+
+
+async def public_rubros(session: AsyncSession) -> list[dict[str, Any]]:
+    """Rubros activos para el formulario público (docs/03 §1.2).
+
+    El público necesita el catálogo para elegir `rubro_id`, pero el CRUD de
+    rubros es del administrador; esta lectura es solo de los activos.
+    """
+    result = await session.execute(
+        select(Rubro).where(Rubro.active.is_(True)).order_by(Rubro.priority, Rubro.name)
+    )
+    return [{"id": str(r.id), "name": r.name} for r in result.scalars().all()]
 
 
 async def public_event(session: AsyncSession) -> dict[str, Any]:

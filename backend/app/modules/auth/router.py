@@ -1,7 +1,9 @@
-"""Router de autenticación: login, refresh rotativo, logout, /me y cambio de contraseña.
+"""Router de autenticación: login, refresh rotativo, logout, /me, cambio y
+restablecimiento de contraseña.
 
 La cookie de refresco es httpOnly (docs/04 §8); el JWT de acceso viaja en el cuerpo
-y en la cabecera `Authorization: Bearer` de las siguientes peticiones.
+y en la cabecera `Authorization: Bearer` de las siguientes peticiones. El
+restablecimiento usa un enlace firmado con `SIGNING_SECRET` (docs/03 §2).
 """
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -16,6 +18,8 @@ from app.modules.auth.schemas import (
     LoginResponse,
     MessageResponse,
     PasswordChangeRequest,
+    PasswordForgotRequest,
+    PasswordResetRequest,
     UserOut,
 )
 from app.modules.auth.service import AuthService
@@ -128,3 +132,41 @@ async def change_password(
         user, payload.current_password, payload.new_password
     )
     return MessageResponse(message="Contraseña actualizada.")
+
+
+@router.post("/password/forgot", response_model=MessageResponse)
+async def forgot_password(
+    payload: PasswordForgotRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+) -> MessageResponse:
+    """Envía el enlace de restablecimiento (docs/03 §2).
+
+    La respuesta es **siempre neutra** (exista o no el correo) para no revelar
+    qué direcciones están registradas (docs/04 §8). Se limita la tasa por IP.
+    """
+    from app.core.rate_limit import check_rate
+
+    ip = request.client.host if request.client else "unknown"
+    check_rate(f"auth:forgot:{ip}", limit=5, window_seconds=900)
+    await AuthService(session).request_password_reset(payload.email)
+    await session.commit()
+    return MessageResponse(
+        message="Si el correo está registrado, recibirás un enlace para restablecer tu contraseña."
+    )
+
+
+@router.post("/password/reset", response_model=MessageResponse)
+async def reset_password(
+    payload: PasswordResetRequest,
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+) -> MessageResponse:
+    """Aplica la nueva contraseña con el enlace firmado (docs/03 §2)."""
+    from app.core.rate_limit import check_rate
+
+    ip = request.client.host if request.client else "unknown"
+    check_rate(f"auth:reset:{ip}", limit=10, window_seconds=900)
+    await AuthService(session).reset_password(payload.token, payload.new_password)
+    await session.commit()
+    return MessageResponse(message="Contraseña restablecida. Ya puedes iniciar sesión.")

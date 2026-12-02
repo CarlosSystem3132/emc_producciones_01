@@ -1,0 +1,28 @@
+---
+/**
+ * Formulario de solicitud con bloqueo (docs/03 §1.2, AF-01).
+ *
+ * El plano de `/` guarda la selección en `sessionStorage`; esta página la
+ * recoge, deja elegir la opción de compra por stand y envía
+ * `POST /v1/public/requests`. Tras el envío muestra la confirmación (§1.3).
+ */
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import ContactFooter from '../components/ContactFooter.astro';
+import RequestFormApp from '../components/public/RequestFormApp.tsx';
+import FloatingHelp from '../components/public/FloatingHelp.tsx';
+---
+
+<Layout
+  title="Solicitud de reserva | EXPOINCO 2027"
+  description="Solicita la reserva de tus stands en la Expo Inmobiliaria y Construcción EMC El Alto 2027. Bloqueo temporal inmediato y atención personalizada."
+>
+  <Header />
+
+  <main tabindex="-1">
+    <RequestFormApp client:load />
+    <ContactFooter />
+  </main>
+
+  <FloatingHelp client:load />
+</Layout>

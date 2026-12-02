@@ -61,6 +61,16 @@ async def get_event(session: AsyncSession = Depends(get_session)) -> dict:
     return await public_service.public_event(session)
 
 
+@router.get("/rubros")
+async def list_public_rubros(session: AsyncSession = Depends(get_session)) -> list[dict]:
+    """Rubros activos para el selector del formulario (docs/03 §1.2).
+
+    Solo lectura y solo activos: el alta/baja de rubros queda en
+    `/v1/admin/settings/rubros`.
+    """
+    return await public_service.public_rubros(session)
+
+
 # --- AF-01: solicitud con bloqueo ---------------------------------------------
 
 @router.post("/requests", response_model=RequestOut, status_code=201)

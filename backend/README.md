@@ -3,10 +3,10 @@
 API FastAPI + PostgreSQL (SQLAlchemy 2.0 async + Alembic). Stack definitivo: `docs/09`.
 Arquitectura y estructura: `docs/02` §1.4. Modelo de datos: `docs/04`.
 
-**Estado: Fase 0 (Fundamentos), Fase 1 (núcleo comercial) y el backend de la
-Fase 2 (flujo público, comunicación y endpoints internos) implementados.**
-Quedan de la Fase 2 los **paneles Astro** (panel del ejecutivo y administrador
-básico) y la salida a producción (`docs/09` §1). No se adelantan otras fases.
+**Estado: Fase 0 (Fundamentos), Fase 1 (núcleo comercial) y la Fase 2 implementadas**
+en backend y en el frontend (flujo público + acceso y panel del ejecutivo). De la
+Fase 2 quedan pantallas del panel (§4.5–§4.11) y la salida a producción
+(`docs/09` §1). No se adelantan otras fases.
 
 ## Estructura
 
@@ -23,7 +23,7 @@ backend/
 │   ├── core/                  # config, db, security (Argon2id/JWT), errors, audit, deps, logging
 │   ├── models/                # ORM por dominio: identity, inventory, commercial
 │   ├── modules/               # router → service → repository + esquemas Pydantic
-│   │   ├── auth/              # login, refresh rotativo, logout, /me, password/change
+│   │   ├── auth/              # login, refresh rotativo, logout, /me, password/change/forgot/reset
 │   │   ├── users/             # usuarios y ejecutivos (CRUD, perfiles, desempeño)
 │   │   ├── assignment/        # asignación equitativa, carga e historial
 │   │   ├── settings/          # ajustes, rubros y evento
@@ -107,11 +107,12 @@ Con Docker: definir `TEST_DATABASE_URL` hacia un PostgreSQL 16 con contrib. Sin 
 
 Las pruebas levantan PostgreSQL embebido en `.pgdata-test/`, vacían el esquema,
 aplican las migraciones, siembran datos y ejecutan los flujos completos por HTTP
-(sin red: transporte ASGI). 92 pruebas funcionales: Fase 0 (autenticación, salud,
-interna, semillas), Fase 1 (bloqueo atómico, permisos entre ejecutivos,
-importación, inventario, ventas, precios y auditoría) y Fase 2 (solicitud pública
-con bloqueo y constancia PDF, WhatsApp, chat FAQ, comunicados, notificaciones,
-despacho de la cola y endpoints internos).
+(sin red: transporte ASGI). 95 pruebas funcionales: Fase 0 (autenticación, salud,
+interna, semillas, restablecimiento de contraseña), Fase 1 (bloqueo atómico,
+permisos entre ejecutivos, importación, inventario, ventas, precios y
+auditoría) y Fase 2 (solicitud pública con bloqueo y constancia PDF, WhatsApp,
+chat FAQ, comunicados, notificaciones, ficha con línea de tiempo, despacho de la
+cola y endpoints internos).
 
 ## Endpoints de la Fase 0
 
@@ -124,6 +125,8 @@ despacho de la cola y endpoints internos).
 | POST | `/v1/auth/logout` | Cierre de sesión |
 | GET | `/v1/auth/me` | Usuario autenticado |
 | POST | `/v1/auth/password/change` | Cambio de contraseña (revoca sesiones) |
+| POST | `/v1/auth/password/forgot` | Enlace de restablecimiento (respuesta neutra; encola el correo para n8n) |
+| POST | `/v1/auth/password/reset` | Restablece con el enlace firmado (revoca sesiones) |
 | GET | `/v1/internal/health` | Latido interno (exige `X-Internal-Key`) |
 
 ## Endpoints de la Fase 1 (núcleo comercial)
@@ -137,7 +140,7 @@ despacho de la cola y endpoints internos).
 | Inventario | `/v1/admin/stands` (CRUD, `transition`, `events`, `bulk-price`, `enable`/`disable`), `/zones`; `/v1/exec/stands` |
 | Paquetes | `/v1/admin/packages` (CRUD con baja lógica) |
 | Empresas | `/v1/admin/companies` (CRUD, `do-not-contact`, `bulk-reassign`); `/v1/exec/companies` (cartera propia, contactos) |
-| Oportunidades | `/v1/admin/leads` (lista, `reassign`); ficha en `/v1/admin/leads/{id}/*` y `/v1/exec/leads/{id}/*` (`activities`, `first-contact`, `stage`, `discard`, `items/{item}` descuentos) |
+| Oportunidades | `/v1/admin/leads` (lista, `reassign`); ficha en `/v1/admin/leads/{id}/*` y `/v1/exec/leads/{id}/*` (`activities`, `timeline`, `first-contact`, `stage`, `discard`, `items/{item}` descuentos) |
 | Reservas y ventas | `/v1/admin/reservations` (`sell`, `release`, `cancel`, `direct-sale`); `/v1/exec/stands/{id}/reserve`, `/v1/exec/reservations/{id}/*` |
 | Importación | `/v1/admin/imports` (carga, vista previa, `confirm`, `template/xlsx`, `errors`); `/v1/exec/imports` (cartera propia) |
 | Duplicados | `/v1/admin/duplicates` (`resolve`: `vincular`, `distinto`, `fusionar`, `revision`) |
@@ -158,7 +161,7 @@ Errores: `application/problem+json` con `code` estable
 
 | Grupo | Rutas |
 |---|---|
-| Plano y datos | `GET /v1/public/stands` (ETag + caché 5 s), `/packages`, `/event` |
+| Plano y datos | `GET /v1/public/stands` (ETag + caché 5 s; incluye `id`, `code`, `map` y `sector` para dibujar el plano), `/packages` (con `id`), `/event`, `/rubros` (solo activos, `id` + `name`) |
 | Solicitud | `POST /v1/public/requests` (AF-01: Turnstile, honeypot, límite de tasa por IP y correo, `Idempotency-Key`, bloqueo atómico, constancia y correos en cola); `GET /v1/public/requests/{code}/constancia?token=` (URL firmada 24 h) |
 | WhatsApp | `POST /v1/public/whatsapp-leads` (AF-03: lead + asignación + enlace `wa.me`) |
 | Chat | `POST /v1/public/chat` (AF-09 capa 1: FAQ en español; sin coincidencia → respuesta fija y `accion_ui=abrir_formulario`), `POST /v1/public/chat/lead` (vincula la conversación al lead) |
@@ -270,8 +273,10 @@ Los secretos viven SOLO en variables de entorno (AGENTS.md regla 9).
 ## Próximos pasos (resto de la Fase 2)
 
 1. **Paneles Astro:** panel del ejecutivo (docs/03 §4) y panel administrador
-   básico (§3), consumiendo `/v1/exec/*` y `/v1/admin/*` (el frontend público NO
-   se reconstruye).
+   básico (§3), más la pantalla de acceso (§2), consumiendo `/v1/exec/*` y
+   `/v1/admin/*` (el frontend público NO se reconstruye). El **flujo público ya
+   está conectado**: plano, formulario con bloqueo, constancia, WhatsApp y chat
+   (`frontend/src/pages/`, `frontend/src/components/public/`, `frontend/src/lib/`).
 2. **Salida a producción** (criterio de salida de la Fase 2, `docs/09` §1):
    despliegue según `docs/08`, cliente de prueba recibe el correo vía n8n y el
    bloqueo se libera solo aunque n8n esté detenido.

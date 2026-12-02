@@ -5,6 +5,7 @@ El código del lead es `EMC-00001` (secuencia `lead_code_seq`, migración 0002).
 
 import uuid
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -151,3 +152,82 @@ async def discard_lead(
         actor_user_id=actor.user_id, reason=reason,
     )
     return released
+
+
+# --- Línea de tiempo de la ficha (docs/03 §4.4) --------------------------------
+
+async def lead_timeline(
+    session: AsyncSession, lead: Lead
+) -> list[dict[str, Any]]:
+    """Actividades, etapas, documentos, envíos y avisos del sistema de un lead.
+
+    Une las cuatro fuentes que la ficha muestra en «Línea de tiempo»
+    (docs/03 §4.4). Devuelve entradas planas ordenadas de la más reciente a la
+    más antigua; el orden se resuelve aquí para que la interfaz no tenga que
+    mezclar tablas. Cada entrada tiene las claves de `TimelineEntryOut`.
+    """
+    from app.models.commercial import Activity as ActivityModel
+    from app.models.communication import OutboundMessage
+    from app.models.documents import Document
+    from app.models.inventory import StandEvent
+
+    entries: list[dict[str, Any]] = []
+
+    activities = (await session.execute(
+        select(ActivityModel).where(ActivityModel.lead_id == lead.id)
+        .order_by(ActivityModel.occurred_at.desc())
+    )).scalars().all()
+    for a in activities:
+        entries.append({
+            "id": str(a.id),
+            "kind": "etapa" if a.type == "etapa" else "actividad",
+            "at": a.occurred_at,
+            "title": a.summary.splitlines()[0][:120] if a.summary else a.type,
+            "detail": a.summary,
+            "actor": "",
+        })
+
+    documents = (await session.execute(
+        select(Document).where(Document.lead_id == lead.id)
+        .order_by(Document.created_at.desc())
+    )).scalars().all()
+    for d in documents:
+        entries.append({
+            "id": str(d.id),
+            "kind": "documento",
+            "at": d.created_at,
+            "title": f"Documento {d.code} ({d.kind})",
+            "detail": f"Estado: {d.status}",
+            "actor": d.created_by_kind,
+        })
+
+    messages = (await session.execute(
+        select(OutboundMessage).where(OutboundMessage.lead_id == lead.id)
+        .order_by(OutboundMessage.scheduled_at.desc())
+    )).scalars().all()
+    for m in messages:
+        entries.append({
+            "id": str(m.id),
+            "kind": "envio",
+            "at": m.sent_at or m.scheduled_at,
+            "title": m.subject or f"Envío {m.kind} ({m.channel})",
+            "detail": f"Para: {m.to_address} · Estado: {m.status}",
+            "actor": "sistema",
+        })
+
+    events = (await session.execute(
+        select(StandEvent).where(StandEvent.lead_id == lead.id)
+        .order_by(StandEvent.created_at.desc())
+    )).scalars().all()
+    for e in events:
+        entries.append({
+            "id": str(e.id),
+            "kind": "sistema",
+            "at": e.created_at,
+            "title": f"Stand {e.from_status or '—'} → {e.to_status}",
+            "detail": e.reason,
+            "actor": e.actor_kind,
+        })
+
+    entries.sort(key=lambda row: row["at"] or datetime.min.replace(tzinfo=UTC), reverse=True)
+    return entries

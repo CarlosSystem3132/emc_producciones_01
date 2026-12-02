@@ -1,0 +1,14 @@
+---
+/**
+ * Ficha de la oportunidad (docs/03 §4.4).
+ *
+ * El id llega como `?id=`: la página es estática y el identificador solo existe
+ * en el navegador (ver `LeadDetailPage.tsx`).
+ */
+import PanelLayout from '../../layouts/PanelLayout.astro';
+import LeadDetailPage from '../../components/panel/LeadDetailPage.tsx';
+---
+
+<PanelLayout title="Ficha de la oportunidad" section="Oportunidades" active="oportunidades">
+  <LeadDetailPage client:load />
+</PanelLayout>

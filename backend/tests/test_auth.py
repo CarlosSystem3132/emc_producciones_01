@@ -192,3 +192,70 @@ async def test_guardia_por_rol(client):
     assert ok.status_code == 200
     assert denied.status_code == 403
     assert denied.json()["code"] == "forbidden"
+
+
+# --- Restablecimiento de contraseña (docs/03 §2) --------------------------------
+
+async def test_restablecimiento_de_password(client):
+    """El enlace firmado cambia la contraseña y revoca sesiones.
+
+    La respuesta de «olvidé mi contraseña» es neutra exista o no el correo
+    (docs/04 §8) y el enlace vencido no sirve.
+    """
+    import uuid
+
+    from sqlalchemy import select
+
+    from app.core.db import session_scope
+    from app.models.communication import OutboundMessage
+    from app.modules.auth.service import sign_reset_token
+    from tests.helpers import create_user, login
+
+    email = f"reset-{uuid.uuid4().hex[:8]}@emc.example"
+    await create_user(email=email, role="ejecutivo")
+
+    # Respuesta neutra: el mismo mensaje exista o no el correo.
+    resp = await client.post("/v1/auth/password/forgot", json={"email": email})
+    assert resp.status_code == 200
+    mensaje = resp.json()["message"]
+    resp = await client.post("/v1/auth/password/forgot", json={"email": "nadie@emc.example"})
+    assert resp.status_code == 200
+    assert resp.json()["message"] == mensaje
+
+    # El correo queda en la cola de envíos de n8n.
+    async with session_scope() as session:
+        queued = (await session.execute(
+            select(OutboundMessage).where(OutboundMessage.to_address == email)
+        )).scalars().all()
+        assert queued, "la solicitud debe encolar el correo de restablecimiento"
+        assert any("restablecer" in m.subject.lower() or "restablecer" in m.body.lower()
+                   for m in queued)
+
+    # Token vencido → rechazado.
+    async with session_scope() as session:
+        from app.models.identity import User
+
+        user = (await session.execute(select(User).where(User.email == email))).scalar_one()
+        user_id = user.id
+    caducado = sign_reset_token(user_id, ttl_seconds=-10)
+    resp = await client.post(
+        "/v1/auth/password/reset",
+        json={"token": caducado, "new_password": "Nueva#Emc2027"},
+    )
+    assert resp.status_code == 401, resp.text
+
+    # Token válido → cambia la contraseña y revoca sesiones.
+    resp = await login(client, email, "Prueba#Emc2027")
+    assert resp.status_code == 200
+    token = sign_reset_token(user_id)
+    resp = await client.post(
+        "/v1/auth/password/reset",
+        json={"token": token, "new_password": "Nueva#Emc2027"},
+    )
+    assert resp.status_code == 200, resp.text
+
+    # La contraseña vieja deja de servir y la nueva entra.
+    resp = await login(client, email, "Prueba#Emc2027")
+    assert resp.status_code == 401
+    resp = await login(client, email, "Nueva#Emc2027")
+    assert resp.status_code == 200

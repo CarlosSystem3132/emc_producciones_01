@@ -7,6 +7,10 @@ Reglas de seguridad (docs/04 §8):
 - Reuso de un refresh token revocado → se revocan todas las sesiones del usuario.
 """
 
+import hashlib
+import hmac
+import time
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -28,6 +32,40 @@ from app.modules.auth.repository import RefreshTokenRepository
 from app.modules.users.repository import UserRepository
 
 MAX_FAILED_LOGINS = 5
+
+# Vigencia del enlace de restablecimiento (docs/03 §2).
+RESET_TTL_SECONDS = 3600
+
+
+def sign_reset_token(user_id: uuid.UUID, ttl_seconds: int = RESET_TTL_SECONDS) -> str:
+    """Token firmado `{user_id}.{expira}.{firma}` para restablecer la contraseña.
+
+    Usa la misma construcción que `documents.service.sign_document_token`: sin
+    tabla nueva, con HMAC sobre `SIGNING_SECRET` y vencimiento explícito.
+    """
+    expires = int(time.time()) + ttl_seconds
+    payload = f"{user_id}:{expires}"
+    signature = hmac.new(
+        get_settings().signing_secret.encode(), payload.encode(), hashlib.sha256
+    ).hexdigest()
+    return f"{user_id}.{expires}.{signature}"
+
+
+def verify_reset_token(token: str) -> uuid.UUID:
+    """Verifica firma y vencimiento; devuelve el id del usuario (error si no)."""
+    try:
+        id_part, expires_part, signature = token.split(".")
+        user_id = uuid.UUID(id_part)
+        expires = int(expires_part)
+    except (ValueError, AttributeError):
+        raise token_invalid() from None
+    payload = f"{user_id}:{expires}"
+    expected = hmac.new(
+        get_settings().signing_secret.encode(), payload.encode(), hashlib.sha256
+    ).hexdigest()
+    if not hmac.compare_digest(signature, expected) or expires < int(time.time()):
+        raise token_invalid()
+    return user_id
 
 
 @dataclass
@@ -108,6 +146,47 @@ class AuthService:
     ) -> None:
         if not security.verify_password(user.password_hash, current_password):
             raise validation_error({"current_password": "La contraseña actual no es correcta."})
+        await self._set_password(user, new_password, action="password_changed")
+
+    async def request_password_reset(self, email: str) -> bool:
+        """Solicita el enlace de restablecimiento (docs/03 §2).
+
+        Devuelve `True` si el correo existe. La respuesta HTTP es siempre
+        neutra para no revelar qué correos están registrados (docs/04 §8).
+        """
+        user = await self.users.get_by_email(email)
+        if user is None or user.status != "activo":
+            return False
+        token = sign_reset_token(user.id)
+        base = get_settings().panel_url.rstrip("/")
+        link = f"{base}/panel/restablecer?token={token}"
+        from app.modules.outbound.service import queue_message
+
+        await queue_message(
+            self.session,
+            kind="interno",
+            to_address=user.email,
+            idempotency_key=f"password_reset:{user.id}:{token.split('.')[1]}",
+            subject="Restablece tu contraseña — EXPOINCO 2027",
+            body=(
+                f"Hola {user.full_name},\n\n"
+                f"Recibimos una solicitud para restablecer tu contraseña.\n"
+                f"Enlace válido por 1 hora: {link}\n\n"
+                f"Si no fuiste tú, ignora este correo."
+            ),
+        )
+        return True
+
+    async def reset_password(self, token: str, new_password: str) -> User:
+        """Aplica la nueva contraseña con el enlace firmado y revoca sesiones."""
+        user_id = verify_reset_token(token)
+        user = await self.session.get(User, user_id)
+        if user is None or user.status != "activo":
+            raise token_invalid()
+        await self._set_password(user, new_password, action="password_reset")
+        return user
+
+    async def _set_password(self, user: User, new_password: str, *, action: str) -> None:
         if not security.password_is_strong(new_password):
             raise validation_error({
                 "new_password": "Mínimo 10 caracteres con mayúscula, minúscula y número."
@@ -116,7 +195,7 @@ class AuthService:
         user.must_change_password = False
         revoked = await self.tokens.revoke_all_for_user(user.id)
         await write_audit(
-            self.session, action="password_changed", entity="users", entity_id=user.id,
+            self.session, action=action, entity="users", entity_id=user.id,
             actor_user_id=user.id, diff={"sesiones_revocadas": revoked},
         )
 

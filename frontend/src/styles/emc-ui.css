@@ -1,0 +1,1087 @@
+/**
+ * Interfaz de la Fase 2 — Flujo público (docs/03 §1) y paneles.
+ *
+ * Módulo aparte de `global.css` para no tocar el diseño existente del sitio.
+ * Usa los mismos tokens de `global.css`: --yellow, --ink, --concrete, --paper,
+ * --steel, --line, --ok. Colores de estado de `docs/03` §0.1.
+ *
+ * Se importa desde `src/layouts/Layout.astro`.
+ */
+
+:root {
+    --hold: var(--yellow);
+    --reserved: #3b82f6;
+    --sold: #ef4444;
+}
+
+/* ==========================================================================
+   1. Plano conectado (docs/03 §1.1)
+   ========================================================================== */
+
+.plan-notice,
+.plan-loading {
+    background: var(--yellow-subtle);
+    border: 1px solid var(--line);
+    color: var(--yellow-light);
+    border-radius: 4px;
+    margin-bottom: 18px;
+    padding: 10px 16px;
+    font-family:
+        JetBrains Mono,
+        monospace;
+    font-size: 0.78rem;
+}
+
+.plan-loading {
+    color: #c9c4b6;
+    background: #ffffff0d;
+    border-color: #3a362c;
+}
+
+/* Colores de estado (docs/03 §0.1). */
+.stand-node.status-disponible .stand-box {
+    fill: var(--ok);
+    stroke: #34d399;
+}
+
+.stand-node.status-bloqueado_temporal .stand-box {
+    fill: var(--hold);
+    stroke: var(--yellow-dark);
+}
+
+.stand-node.status-reservado .stand-box {
+    fill: var(--reserved);
+    stroke: #60a5fa;
+}
+
+.stand-node.status-vendido .stand-box {
+    fill: var(--sold);
+    stroke: #f87171;
+}
+
+.stand-node.focused .stand-box {
+    stroke: var(--paper);
+    stroke-width: 2;
+}
+
+.status-pill.status-disponible {
+    color: #0b7a5b;
+    background: #e5f2e8;
+}
+
+.status-pill.status-bloqueado_temporal {
+    color: var(--yellow-dark);
+    background: var(--yellow-subtle);
+}
+
+.status-pill.status-reservado {
+    color: var(--reserved);
+    background: #e6efff;
+}
+
+.status-pill.status-vendido {
+    color: var(--sold);
+    background: #fdecec;
+}
+
+.legend-swatch.swatch-free {
+    background: var(--ok);
+}
+
+.legend-swatch.swatch-hold {
+    background: var(--hold);
+}
+
+.legend-swatch.swatch-reserved {
+    background: var(--reserved);
+}
+
+.legend-swatch.swatch-sold {
+    background: var(--sold);
+}
+
+.legend-swatch.swatch-active {
+    background: var(--paper);
+    border: 2px solid var(--yellow);
+}
+
+.plan-filters {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    margin: 12px 0 16px;
+    display: flex;
+}
+
+.plan-filters label {
+    color: #c9c4b6;
+    align-items: center;
+    gap: 8px;
+    font-family:
+        JetBrains Mono,
+        monospace;
+    font-size: 0.72rem;
+    display: flex;
+}
+
+.plan-filters select {
+    background: #181511;
+    color: var(--paper);
+    border: 1px solid #3a362c;
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-family: inherit;
+    font-size: 0.78rem;
+}
+
+.plan-filter-check {
+    cursor: pointer;
+}
+
+.plan-unavailable {
+    color: var(--steel);
+    margin: 12px 0 0;
+    font-size: 0.82rem;
+}
+
+.plan-packages-btn {
+    margin-top: 16px;
+}
+
+.plan-packages {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin-top: 16px;
+    display: grid;
+}
+
+.plan-package-card {
+    background: var(--ink-card);
+    border: 1px solid var(--ink-border);
+    border-radius: 6px;
+    padding: 16px;
+}
+
+.plan-package-card h4 {
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--yellow);
+    margin: 0 0 6px;
+    font-family:
+        JetBrains Mono,
+        monospace;
+    font-size: 0.82rem;
+}
+
+.plan-package-price {
+    color: var(--paper);
+    margin: 0 0 10px;
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+
+.plan-package-price span {
+    color: var(--steel);
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.plan-package-card ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.plan-package-card li {
+    color: #c9c4b6;
+    border-top: 1px solid var(--ink-border);
+    padding: 6px 0;
+    font-size: 0.78rem;
+}
+
+/* Bandeja de selección (docs/03 §1.1) */
+.plan-tray {
+    background: var(--ink-card);
+    border: 2px solid var(--yellow);
+    border-radius: 6px;
+    margin-top: 36px;
+    padding: 22px;
+}
+
+.plan-tray-head {
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    display: flex;
+}
+
+.plan-tray-head strong {
+    letter-spacing: 0.04em;
+    color: var(--yellow);
+    font-family:
+        JetBrains Mono,
+        monospace;
+    font-size: 0.85rem;
+}
+
+.plan-tray-empty {
+    color: var(--steel);
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.plan-tray-items {
+    flex-direction: column;
+    gap: 10px;
+    display: flex;
+}
+
+.plan-tray-item {
+    background: var(--ink);
+    border: 1px solid var(--ink-border);
+    border-radius: 4px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    display: flex;
+}
+
+.plan-tray-item > div {
+    min-width: 150px;
+    flex: 1 1 150px;
+}
+
+.plan-tray-item strong {
+    color: var(--paper);
+    display: block;
+}
+
+.plan-tray-item span {
+    color: var(--steel);
+    font-size: 0.78rem;
+}
+
+.plan-tray-item select {
+    background: var(--ink-card);
+    color: var(--paper);
+    border: 1px solid var(--ink-border);
+    border-radius: 4px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 0.82rem;
+}
+
+.plan-tray-remove {
+    color: var(--steel);
+    cursor: pointer;
+    background: 0 0;
+    border: none;
+    padding: 6px;
+}
+
+.plan-tray-remove:hover {
+    color: var(--sold);
+}
+
+.plan-tray-total {
+    border-top: 1px solid var(--ink-border);
+    margin-top: 16px;
+    padding-top: 12px;
+}
+
+.plan-tray-line {
+    color: #c9c4b6;
+    justify-content: space-between;
+    padding: 5px 0;
+    font-size: 0.85rem;
+    display: flex;
+}
+
+.plan-tray-line.grand {
+    color: var(--paper);
+    border-top: 1px solid var(--line);
+    margin-top: 8px;
+    padding-top: 10px;
+    font-size: 1.05rem;
+    font-weight: 800;
+}
+
+.plan-tray-cta {
+    width: 100%;
+    justify-content: center;
+    margin-top: 18px;
+}
+
+.plan-tray-cta.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* ==========================================================================
+   2. Formularios públicos (docs/03 §1.2, §1.4)
+   ========================================================================== */
+
+.linklike {
+    color: var(--yellow);
+    cursor: pointer;
+    background: 0 0;
+    border: none;
+    padding: 0;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.req-page {
+    background: var(--concrete);
+    color: var(--ink);
+    padding: 40px 0 80px;
+}
+
+.req-back {
+    color: var(--steel);
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 24px;
+    font-family:
+        JetBrains Mono,
+        monospace;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+    display: inline-flex;
+}
+
+.req-back:hover {
+    color: var(--yellow-dark);
+}
+
+.req-form,
+.short-lead-form {
+    background: var(--paper);
+    border: 2px solid var(--yellow);
+    border-radius: 6px;
+    max-width: 820px;
+    padding: 30px 28px;
+    box-shadow: 0 10px 30px #0000001a;
+}
+
+.req-form-head h2,
+.short-lead-head h3 {
+    margin: 4px 0 8px;
+    font-family: Anton, sans-serif;
+    font-weight: 400;
+}
+
+.req-form-head p,
+.short-lead-head p {
+    color: var(--steel);
+    margin: 0 0 20px;
+    font-size: 0.92rem;
+    line-height: 1.55;
+}
+
+.req-fieldset {
+    border: 1px solid var(--concrete-dark);
+    border-radius: 6px;
+    margin: 0 0 20px;
+    padding: 18px 18px 6px;
+}
+
+.req-fieldset legend {
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--steel);
+    padding: 0 8px;
+    font-family:
+        JetBrains Mono,
+        monospace;
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.req-grid {
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 16px;
+    display: grid;
+}
+
+.req-field {
+    margin-bottom: 14px;
+    display: block;
+}
+
+.req-field > span:first-child {
+    color: var(--ink);
+    margin-bottom: 6px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    display: block;
+}
+
+.req-field em,
+.req-consent em {
+    color: var(--sold);
+    font-style: normal;
+}
+
+.req-field input,
+.req-field select,
+.req-field textarea {
+    background: var(--paper);
+    color: var(--ink);
+    border: 1.5px solid var(--concrete-dark);
+    border-radius: 4px;
+    width: 100%;
+    padding: 11px 12px;
+    font-family: inherit;
+    font-size: 0.92rem;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.req-field input:focus,
+.req-field select:focus,
+.req-field textarea:focus {
+    border-color: var(--yellow);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--yellow-glow);
+}
+
+.req-field [aria-invalid='true'] {
+    border-color: var(--sold);
+}
+
+.field-error {
+    color: var(--sold);
+    margin: 6px 0 0;
+    font-size: 0.78rem;
+    display: block;
+}
+
+.field-hint {
+    color: var(--steel);
+    margin: 6px 0 0;
+    font-size: 0.72rem;
+    display: block;
+}
+
+.form-error-summary {
+    background: #fdecec;
+    border: 1px solid var(--sold);
+    border-radius: 4px;
+    color: #b91c1c;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding: 12px 16px;
+    font-size: 0.88rem;
+    display: flex;
+}
+
+.req-consent {
+    align-items: flex-start;
+    gap: 10px;
+    margin: 6px 0 16px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    display: flex;
+}
+
+.req-consent input {
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+.req-consent a {
+    color: var(--yellow-dark);
+    font-weight: 700;
+}
+
+/* Honeypot: fuera de pantalla, no visible ni enfocable. */
+.hp-field {
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    overflow: hidden;
+    left: -9999px;
+}
+
+.req-actions {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+    display: flex;
+}
+
+.req-secure {
+    color: var(--steel);
+    align-items: center;
+    gap: 6px;
+    margin: 16px 0 0;
+    font-size: 0.75rem;
+    display: flex;
+}
+
+.req-empty {
+    color: var(--steel);
+    font-size: 0.88rem;
+}
+
+.req-stands {
+    flex-direction: column;
+    gap: 12px;
+    display: flex;
+}
+
+.req-stand-row {
+    background: var(--concrete);
+    border: 1px solid var(--concrete-dark);
+    border-radius: 4px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    display: flex;
+}
+
+.req-stand-info {
+    min-width: 170px;
+    flex: 1 1 170px;
+}
+
+.req-stand-info strong {
+    display: block;
+}
+
+.req-stand-info span {
+    color: var(--steel);
+    font-size: 0.78rem;
+    display: block;
+}
+
+.req-conflict {
+    color: var(--sold);
+    font-weight: 700;
+}
+
+.req-stand-option {
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    display: flex;
+}
+
+.req-stand-option select {
+    border: 1.5px solid var(--concrete-dark);
+    border-radius: 4px;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 0.85rem;
+}
+
+.req-total {
+    border-top: 1px solid var(--line);
+    margin: 18px 0 8px;
+    padding-top: 12px;
+}
+
+.req-total-line {
+    justify-content: space-between;
+    padding: 4px 0;
+    font-size: 0.88rem;
+    display: flex;
+}
+
+.req-total-line.grand {
+    border-top: 1px solid var(--concrete-dark);
+    margin-top: 8px;
+    padding-top: 10px;
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+
+.req-loading {
+    color: var(--steel);
+    padding: 30px 0;
+}
+
+.turnstile-field {
+    margin: 12px 0;
+}
+
+/* ==========================================================================
+   3. Confirmación (docs/03 §1.3)
+   ========================================================================== */
+
+.confirm-card {
+    background: var(--paper);
+    border: 2px solid var(--yellow);
+    border-radius: 6px;
+    max-width: 720px;
+    padding: 32px 28px;
+    box-shadow: 0 10px 30px #0000001a;
+}
+
+.confirm-card h2 {
+    margin: 4px 0 20px;
+    font-family: Anton, sans-serif;
+    font-weight: 400;
+}
+
+.confirm-code-block {
+    background: var(--concrete);
+    border: 1px solid var(--concrete-dark);
+    border-radius: 4px;
+    margin-bottom: 18px;
+    padding: 14px 16px;
+}
+
+.confirm-code-block .k,
+.confirm-timer .k,
+.confirm-exec .k {
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--steel);
+    font-family:
+        JetBrains Mono,
+        monospace;
+    font-size: 0.7rem;
+    display: block;
+}
+
+.confirm-code {
+    letter-spacing: 0.08em;
+    color: var(--yellow-dark);
+    font-family:
+        JetBrains Mono,
+        monospace;
+    font-size: 1.5rem;
+}
+
+.confirm-timer {
+    border: 1px dashed var(--line);
+    border-radius: 4px;
+    margin-bottom: 18px;
+    padding: 14px 16px;
+}
+
+.confirm-timer-value {
+    letter-spacing: 0.06em;
+    color: var(--ink);
+    font-family:
+        JetBrains Mono,
+        monospace;
+    font-size: 2rem;
+    font-weight: 800;
+    display: block;
+}
+
+.confirm-timer-value.expired {
+    color: var(--sold);
+}
+
+.confirm-timer-hint {
+    color: var(--steel);
+    font-size: 0.82rem;
+}
+
+.confirm-exec {
+    background: var(--concrete);
+    border-left: 3px solid var(--yellow);
+    border-radius: 4px;
+    margin-bottom: 18px;
+    padding: 14px 16px;
+}
+
+.confirm-exec strong {
+    display: block;
+}
+
+.confirm-exec-role {
+    color: var(--steel);
+    font-size: 0.82rem;
+}
+
+.confirm-exec-contacts {
+    color: var(--steel);
+    gap: 14px;
+    margin-top: 6px;
+    font-size: 0.82rem;
+    display: flex;
+    flex-wrap: wrap;
+}
+
+.confirm-actions {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    display: flex;
+}
+
+.confirm-notice {
+    color: var(--steel);
+    border-top: 1px solid var(--concrete-dark);
+    margin: 22px 0 0;
+    padding-top: 16px;
+    font-size: 0.82rem;
+    line-height: 1.55;
+}
+
+/* Botones adicionales (fuera del tema oscuro del sitio). */
+.btn-outline-dark {
+    color: var(--ink);
+    background: 0 0;
+    border: 1.5px solid var(--ink);
+}
+
+.btn-outline-dark:hover {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+.btn-ghost {
+    color: var(--steel);
+    background: 0 0;
+    border: 1.5px solid transparent;
+}
+
+.btn-ghost:hover {
+    color: var(--ink);
+    border-color: var(--concrete-dark);
+}
+
+.btn:disabled,
+.btn[aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* ==========================================================================
+   4. Formulario corto (docs/03 §1.4 y §1.5)
+   ========================================================================== */
+
+.short-lead-result {
+    background: var(--paper);
+    border: 2px solid var(--yellow);
+    border-radius: 6px;
+    padding: 26px 24px;
+}
+
+.short-lead-result h3 {
+    margin: 4px 0 10px;
+    font-family: Anton, sans-serif;
+    font-weight: 400;
+}
+
+.short-lead-code {
+    color: var(--steel);
+    margin: 0 0 18px;
+}
+
+.short-lead-result .btn {
+    margin: 0 10px 10px 0;
+}
+
+/* ==========================================================================
+   5. WhatsApp flotante (docs/03 §1.4)
+   ========================================================================== */
+
+.wa-float-modal {
+    z-index: 100001;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+    transition: opacity 0.25s, visibility 0.25s;
+    display: flex;
+    position: fixed;
+    inset: 0;
+}
+
+.wa-float-modal.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.wa-float-overlay {
+    -webkit-backdrop-filter: blur(10px);
+    background: #0a0a0ad9;
+    position: absolute;
+    inset: 0;
+}
+
+.wa-float-panel {
+    background: var(--concrete);
+    border: 2px solid var(--yellow);
+    border-radius: 8px;
+    width: 100%;
+    max-width: 620px;
+    max-height: 92vh;
+    padding: 26px 24px;
+    position: relative;
+    overflow-y: auto;
+    box-shadow: 0 24px 70px #00000080;
+}
+
+.wa-float-close {
+    color: var(--steel);
+    cursor: pointer;
+    background: 0 0;
+    border: none;
+    position: absolute;
+    top: 14px;
+    right: 14px;
+}
+
+.wa-float-close:hover {
+    color: var(--ink);
+}
+
+/* ==========================================================================
+   6. Chat flotante (docs/03 §1.5)
+   ========================================================================== */
+
+.chat-float {
+    z-index: 999;
+    color: var(--paper);
+    cursor: pointer;
+    background: var(--ink);
+    border: 2px solid var(--yellow);
+    border-radius: 50%;
+    justify-content: center;
+    align-items: center;
+    width: 54px;
+    height: 54px;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s;
+    display: flex;
+    position: fixed;
+    bottom: 92px;
+    right: 26px;
+    box-shadow: 0 6px 20px #00000059;
+}
+
+.chat-float:hover {
+    transform: scale(1.08) translateY(-2px);
+    box-shadow: 0 10px 28px #00000073;
+}
+
+.chat-panel {
+    z-index: 998;
+    background: var(--paper);
+    border: 2px solid var(--yellow);
+    border-radius: 8px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    flex-direction: column;
+    width: min(380px, calc(100vw - 32px));
+    height: min(560px, calc(100vh - 140px));
+    transition: opacity 0.22s, visibility 0.22s, transform 0.22s;
+    display: flex;
+    position: fixed;
+    bottom: 158px;
+    right: 26px;
+    overflow: hidden;
+    transform: translateY(10px);
+    box-shadow: 0 20px 50px #0000004d;
+}
+
+.chat-panel.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0);
+}
+
+.chat-header {
+    background: var(--ink);
+    color: var(--paper);
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    display: flex;
+}
+
+.chat-header strong {
+    letter-spacing: 0.03em;
+    display: block;
+}
+
+.chat-header span {
+    color: var(--steel);
+    font-size: 0.72rem;
+}
+
+.chat-reset {
+    color: var(--yellow);
+    cursor: pointer;
+    background: 0 0;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    font-family:
+        JetBrains Mono,
+        monospace;
+    font-size: 0.65rem;
+    display: flex;
+}
+
+.chat-messages {
+    background: var(--concrete);
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+    overflow-y: auto;
+    display: flex;
+}
+
+.chat-msg {
+    border-radius: 10px;
+    max-width: 85%;
+    padding: 9px 12px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+}
+
+.chat-msg.bot {
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--concrete-dark);
+    align-self: flex-start;
+}
+
+.chat-msg.user {
+    background: var(--yellow);
+    color: var(--ink);
+    align-self: flex-end;
+    font-weight: 600;
+}
+
+.chat-msg.typing {
+    color: var(--steel);
+    font-style: italic;
+}
+
+.chat-msg.error {
+    border-color: var(--sold);
+    color: var(--sold);
+}
+
+.chat-quick {
+    flex-wrap: wrap;
+    gap: 6px;
+    border-top: 1px solid var(--concrete-dark);
+    padding: 10px 12px 0;
+    display: flex;
+}
+
+.chat-quick button {
+    color: var(--steel-dark);
+    cursor: pointer;
+    background: var(--paper);
+    border: 1px solid var(--concrete-dark);
+    border-radius: 14px;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    font-size: 0.72rem;
+    display: inline-flex;
+}
+
+.chat-quick button:hover {
+    border-color: var(--yellow);
+    color: var(--ink);
+}
+
+.chat-quick button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.chat-input {
+    align-items: flex-end;
+    gap: 8px;
+    padding: 10px 12px;
+    display: flex;
+}
+
+.chat-input textarea {
+    border: 1.5px solid var(--concrete-dark);
+    border-radius: 6px;
+    flex: 1;
+    padding: 9px 10px;
+    font-family: inherit;
+    font-size: 0.85rem;
+    resize: none;
+}
+
+.chat-input textarea:focus {
+    border-color: var(--yellow);
+    outline: none;
+}
+
+.chat-send {
+    color: var(--ink);
+    cursor: pointer;
+    background: var(--yellow);
+    border: none;
+    border-radius: 6px;
+    padding: 10px 12px;
+}
+
+.chat-send:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.chat-notice {
+    color: var(--steel);
+    border-top: 1px solid var(--concrete-dark);
+    padding: 8px 12px;
+    font-size: 0.68rem;
+    text-align: center;
+}
+
+.chat-lead {
+    max-height: 62%;
+    padding: 12px;
+    overflow-y: auto;
+}
+
+.chat-lead .short-lead-form {
+    border: none;
+    box-shadow: none;
+    padding: 0;
+}
+
+@media (width<=600px) {
+    .chat-float {
+        bottom: 84px;
+        right: 20px;
+    }
+
+    .chat-panel {
+        right: 16px;
+        bottom: 148px;
+    }
+
+    .req-form,
+    .short-lead-form {
+        padding: 22px 18px;
+    }
+}

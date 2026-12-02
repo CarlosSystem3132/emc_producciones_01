@@ -7,6 +7,182 @@ Estado y decisiones por fase: `backend/README.md`.
 
 ---
 
+## 02-dic-2026 — Fase 2 (frontend): acceso, panel del ejecutivo y restablecimiento de contraseña
+
+**Base:** el flujo público de la Fase 2 ya estaba conectado (arriba). Siguiente\ entregable de `docs/09` §1: los **paneles Astro**.
+
+### Huecos del backend encontrados al tipar el panel
+
+1. **La ficha no exponía la línea de tiempo** que pide `docs/03` §4.4 («Actividades,
+   etapas, documentos, envíos, avisos del sistema»): solo existía
+   `POST /leads/{id}/activities`, sin lectura. Se añadió
+   **`GET /v1/{admin|exec}/leads/{id}/timeline`** (`leads.service.lead_timeline`)
+   que une `activities`, `documents`, `outbound_messages` y `stand_events`, con
+   las claves de `TimelineEntryOut` y orden descendente. Se carga por separado
+   del detalle para no penalizar el listado.
+2. **La fila de «Mis oportunidades» no traía el contacto** que pide §4.2. Se
+   amplió `LeadOut` con `contact_name`, `contact_email`, `contact_whatsapp` y
+   `contact_phone`, rellenados por lote en el listado y uno a uno en el detalle.
+3. **`docs/04` §6.2 especificaba `/password/forgot` y `/password/reset` y no
+   existían**: el panel no se puede usar si alguien olvida la contraseña. Se
+   implementaron con un **enlace firmado** (`SIGNING_SECRET`, vigencia 1 h), sin
+   tabla nueva, siguiendo el patrón de `sign_document_token`. «Olvidé mi
+   contraseña» responde siempre con el mismo mensaje (no revela qué correos
+   están registrados) y encola el correo en `outbound_messages` para n8n. Ambas
+   rutas limitan la tasa por IP. **Es lo único de esta entrega que cambia el
+   comportamiento del backend.**
+
+### Qué se construyó en el frontend
+
+1. **Base común de paneles** (`src/lib/panel/`, `src/layouts/PanelLayout.astro`,
+   `src/components/panel/PanelShell.tsx`): cliente autenticado con refresh por
+   cookie httpOnly (`credentials: 'include'`), reintento único ante 401 y
+   redirección al acceso si la sesión murió; barra superior con búsqueda global,
+   campana de notificaciones y menú de usuario; menú lateral por rol; banner de
+   comunicados vigentes; y aviso de **cambio obligatorio de contraseña** en el
+   primer ingreso (docs/03 §0.2 y §2).
+2. **Acceso** (`/panel/login`, `/panel/restablecer`, `LoginForm.tsx`): los tres
+   estados de `docs/03` §2 en una vista — inicio de sesión con mostrar/ocultar
+   contraseña, «¿Olvidaste tu contraseña?» y restablecimiento con el enlace
+   firmado del correo.
+3. **Inicio** (`/panel`, `ExecHome.tsx`, §4.1): tarjetas (oportunidades activas,
+   nuevas sin contactar, propuestas, reservas, ventas, monto vendido), «Hoy»
+   con acciones vencidas y próximas, alertas, comunicados vigentes y accesos
+   rápidos.
+4. **Mis oportunidades** (`/panel/oportunidades`, `ExecLeads.tsx`, §4.2): pestañas
+   por etapa, fila con código, empresa, contacto, stands, etapa, días sin
+   actividad y próxima acción, y las acciones de un clic de §4.2 («Contacté por
+   WhatsApp», «WhatsApp», «Llamar», «Correo», «Registrar actividad»). El
+   **seguimiento manual** de §4.3 es un filtro de la misma tabla (oportunidades
+   sin correo, WhatsApp ni teléfono).
+5. **Ficha de la oportunidad** (`/panel/oportunidad?id=…`, `LeadDetail.tsx`, §4.4):
+   encabezado, empresa y contacto, stands con precio aplicado, descuento y total,
+   acciones (registrar actividad, cambiar etapa —«Descartado» exige motivo—,
+   ajustar descuento, primer contacto, descartar) y la **línea de tiempo**
+   unificada. «Generar documento», «Reservar stand», «Registrar venta» y
+   «Liberar stand» llegan con la Fase 3 y el módulo de reservas del panel.
+6. **`src/styles/panel.css`**: tema claro propio de los paneles, en un módulo
+   aparte del sitio público.
+
+### Nota sobre el enrutado
+
+La build es estática (`output: "static"`), así que la ficha usa
+`/panel/oportunidad?id=…` en vez de `/panel/oportunidad/[id]`: el id solo existe
+en el navegador y se lee al montar (`LeadDetailPage.tsx`).
+
+### Verificación
+
+- **Frontend:** `astro build` → **7 páginas generadas** (`/`, `/solicitud` y las
+  cinco del panel) sin errores.
+- **Backend:** **95 pruebas en verde** (92 + rubros públicos + línea de tiempo +
+  restablecimiento de contraseña), `ruff` y `mypy` limpios.
+
+### Pendientes / próximos pasos
+
+- Terminar el panel del ejecutivo: §4.5 «Mi cartera» (alta, importación,
+  invitaciones), §4.6 «Plano y reservas», §4.7 «Documentos» (Fase 3), §4.8
+  «Plantillas», §4.9 «Notificaciones» como pantalla, §4.10 «Mis reportes» (la API
+  aún no expone `/v1/exec/reports`) y §4.11 «Mi perfil».
+- Panel administrador básico (docs/03 §3) y pantalla de presidencia (§5).
+- **Salida a producción** (criterio de salida de `docs/09` §1).
+
+---
+
+## 01-dic-2026 — Fase 2 (frontend): flujo público conectado a la API
+
+**Base:** el backend de la Fase 2 ya estaba completo y en verde (arriba), pero el
+frontend no consumía la API: `frontend/src` tenía una sola página (`index.astro`),
+`InteractivePlano.tsx` llevaba los 52 stands y su disponibilidad **escritos a
+mano** y `grep 'fetch(|axios|/v1/'` sobre `frontend/src` no devolvía nada.
+
+### Qué se construyó
+
+1. **Catálogo público y contrato.** `src/lib/` con `types.ts` (los tipos de
+   `/v1/public/*`), `api.ts` (cliente tipado que traduce `application/problem+json`
+   a `ApiError` con `code` estable), `selection.ts` (bandeja de selección,
+   opción de compra y total referencial) y `form.ts` (países, departamentos y
+   validación de cliente).
+2. **Plano conectado (`InteractivePlano.tsx`, docs/03 §1.1).** Los datos salen de
+   `GET /v1/public/stands` y `/v1/public/packages`; refresco cada 12 s; filtros de
+   zona, tipo y «solo disponibles»; leyenda con los colores de estado de
+   `docs/03` §0.1; ficha con código, zona, tipo, superficie, precio y beneficios
+   estándar; selección múltiple (máx. 4) con opción de compra por stand y total
+   referencial («el precio del paquete o el del stand, sin sumarlos»); «Ver
+   paquetes» y «Reservar» → `/solicitud`. Si un stand de la selección cambia de
+   estado, se quita solo y avisa «Este stand ya no está disponible».
+3. **Formulario de solicitud (`RequestForm.tsx`, AF-01).** Los 14 campos de
+   `docs/03` §1.2 con validación de cliente + servidor, honeypot, Turnstile
+   (opcional sin `PUBLIC_TURNSTILE_SITEKEY`), `Idempotency-Key` estable por
+   intento, y traducción de errores: 409 → «vuelve al plano» marcando el stand
+   (los códigos salen de `errors`), 429 → «demasiados intentos», el resto a la
+   acción sugerida por campo.
+4. **Confirmación (`ConfirmationPanel.tsx`, docs/03 §1.3).** Código de solicitud,
+   cuenta regresiva del bloqueo, ejecutivo asignado, «Descargar constancia (PDF)",
+   «Escribir a mi ejecutivo por WhatsApp» y el aviso literal de §1.3.
+5. **Formulario corto (`ShortLeadForm.tsx`)** compartido por el botón de WhatsApp
+   (AF-03) y «Dejar mis datos» del chat (AF-09), con el `wa.me` del ejecutivo y
+   botón «Abrir WhatsApp» si el navegador bloquea la apertura automática.
+6. **WhatsApp flotante (`WhatsAppFloat.tsx`)** reutilizando el botón y el tooltip
+   que ya tenía `index.astro`, pero abriendo el formulario corto en vez de saltar
+   directo a `wa.me`. **Chat flotante (`ChatWidget.tsx`)** con bienvenida, caja de
+   500 caracteres, sugerencias rápidas, «escribiendo…", «Dejar mis datos»,
+   «Nueva conversación», aviso y degradación `accion_ui`.
+7. **Página `/solicitud`** (`src/pages/solicitud.astro` + `RequestFormApp.tsx`) y
+   `src/styles/emc-ui.css`: los estilos de la Fase 2 en un módulo aparte para no
+   tocar `global.css`, reutilizando los tokens y las clases del plano que ya
+   existían (`.venue-frame`, `.stands-filter-group`, `.stand-filter-btn`, …).
+
+### Correcciones y complementos al backend (mismos contratos que consume el frontend)
+
+1. **`GET /v1/public/rubros` (nuevo):** el formulario exige elegir rubro
+   (`docs/03` §1.2) pero el catálogo solo existía en `/v1/admin/settings/rubros`,
+   con rol `admin`. Expone solo los activos y solo `id` y `name`.
+2. **`GET /v1/public/stands` ahora incluye `id`:** sin el UUID no se podía enviar
+   `stands[].stand_id`. Se añadió también `map` (`x`, `y`, `tx`, `ty`) y `sector`,
+   con lo que el plano se dibuja desde la API y **desaparece la tabla de 52
+   coordenadas duplicada** en el frontend (una sola fuente de verdad:
+   `docs/data/stands-52.json` → semillas → API → plano).
+3. **`GET /v1/public/packages` ahora incluye `id`:** por el mismo motivo, para
+   `stands[].package_id`.
+
+### Verificación
+
+- **Frontend:** `astro build` → 2 páginas generadas (`/` y `/solicitud`) sin
+  errores. El prerender de Astro obligó a blindar el acceso a `sessionStorage`
+  en el chat (no existe en el servidor).
+- **Backend:** **93 pruebas en verde** (92 + 1 nueva de rubros públicos), `ruff`
+  y `mypy` limpios. La prueba nueva limpia el rubro que crea: la base se
+  comparte y `test_seeds.py` cuenta los rubros absolutamente.
+- **Contrato en vivo:** API levantada contra PostgreSQL 16 real y recorrido
+  completo por HTTP: `GET /stands` (52 filas con `id`/`map`), `/packages` (3),
+  `/rubros` (26), `/event`; `POST /requests` → `EMC-00001` con ejecutivo, enlace
+  de constancia y `wa.me`; el stand queda `bloqueado_temporal` (51+1);
+  `GET …/constancia` → **PDF de 60 959 bytes**; `POST /whatsapp-leads` →
+  `EMC-00002` con `wa.me`; `POST /chat` → respuesta FAQ con `session_id`; y
+  `POST /requests` sobre el stand ocupado → **409 `stand_conflict`** con
+  `errors = { stands: "01" }`.
+- **Hallazgo corregido gracias al recorrido en vivo:** el formulario leía las
+  **claves** de `errors` para marcar el stand en conflicto, pero la API devuelve
+  los códigos en los **valores**. Quedó usando `Object.values`.
+
+### Decisión técnica
+
+El Node del entorno (22.23.1) es anterior al mínimo que exige Astro 7
+(`>=22.23.4`), así que el build se ejecutó con un Node 24.23.0 descargado en
+`.openclaw/tmp/nodejs` (solo para verificar; `frontend/package.json` no cambió).
+
+### Pendientes / próximos pasos
+
+- **Paneles Astro:** panel del ejecutivo (docs/03 §4) y panel administrador
+  básico, más la pantalla de acceso de §2. Sigue faltando la **salida a
+  producción** (criterio de salida de `docs/09` §1): despliegue en Render +
+  Northflank y el correo real enviado por n8n.
+- Los pendientes del dueño ya señalados: dataset de stands, ventas
+  `site_reserved`, nombre del evento, y el flujo «Convertir en lead» de las
+  conversaciones.
+
+---
+
 ## 01-dic-2026 — Fase 2 (backend): flujo público, comunicación y endpoints internos
 
 **Base:** Fase 1 validada (arriba). El último commit había dejado «la fase 2 para

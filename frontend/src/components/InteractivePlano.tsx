@@ -1,194 +1,205 @@
-import { useEffect, useState, useRef } from 'react';
-import type { KeyboardEvent, MouseEvent } from 'react';
+/**
+ * Plano interactivo conectado a la API (docs/03 §1.1).
+ *
+ * Antes el plano tenía los 52 stands y su disponibilidad escritos a mano. Ahora
+ * los datos salen de `GET /v1/public/stands` (una sola fuente de verdad:
+ * `docs/data/stands-52.json` → semillas → API) y se refrescan cada 12 s.
+ *
+ * Comportamiento clave de `docs/03` §1.1: si un stand cambia de estado mientras
+ * el cliente lo mira, el plano se actualiza y, si estaba en la selección, avisa
+ * «Este stand ya no está disponible» y lo quita.
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { Check, Plus, Trash2 } from 'lucide-react';
+import { api, NetworkError } from '../lib/api';
+import type { PublicPackage, PublicStand, StandStatus, StandType, ZoneName } from '../lib/types';
+import {
+  MAX_STANDS,
+  addStand,
+  computeTotal,
+  isSelectable,
+  loadSelection,
+  removeStand,
+  saveSelection,
+  selectionFromSearch,
+  setPackage,
+  type Selection,
+} from '../lib/selection';
 
-interface StandItem {
-  id: number;
-  sector: string;
-  size: number;
-  dim: string;
-  reserved: boolean;
-}
+/** Refresco del plano (docs/03 §1.1: cada 10–15 s). */
+const POLL_MS = 12_000;
 
-const STANDS: StandItem[] = [
-  { id: 1, sector: 'Lateral Este · Sector Norte (Fila 1)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 2, sector: 'Lateral Este · Sector Norte (Fila 2)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 3, sector: 'Lateral Este · Sector Norte (Fila 3)', size: 9, dim: '3 × 3 m', reserved: true },
-  { id: 4, sector: 'Acceso Norte · Zona Preferencial', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 5, sector: 'Acceso Norte · Zona Preferencial', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 6, sector: 'Lateral Oeste · Sector Norte (Fila 1)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 7, sector: 'Lateral Oeste · Sector Norte (Fila 2)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 8, sector: 'Lateral Oeste · Sector Norte (Fila 3)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 9, sector: 'Lateral Oeste · Sector Sur (Fila 1)', size: 9, dim: '3 × 3 m', reserved: true },
-  { id: 10, sector: 'Lateral Oeste · Sector Sur (Fila 2)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 11, sector: 'Lateral Oeste · Sector Sur (Fila 3)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 12, sector: 'Acceso Sur Principal · Ala Oeste', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 13, sector: 'Acceso Sur Principal · Ala Este', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 14, sector: 'Lateral Este · Sector Sur (Fila 3)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 15, sector: 'Lateral Este · Sector Sur (Fila 2)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 16, sector: 'Lateral Este · Sector Sur (Fila 1)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 17, sector: 'Pabellón Central Sur · Col. Este (Fila 1)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 18, sector: 'Pabellón Central Sur · Col. Este (Fila 2)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 19, sector: 'Pabellón Central Sur · Col. Este (Fila 3)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 20, sector: 'Pabellón Central Sur · Col. Este (Fila 4)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 21, sector: 'Pabellón Central Sur · Col. Este (Fila 5)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 22, sector: 'Pabellón Central Norte · Col. Este (Fila 1)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 23, sector: 'Pabellón Central Norte · Col. Este (Fila 2)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 24, sector: 'Pabellón Central Norte · Col. Este (Fila 3)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 25, sector: 'Pabellón Central Norte · Col. Este (Fila 4)', size: 9, dim: '3 × 3 m', reserved: true },
-  { id: 26, sector: 'Pabellón Central Sur · Columna 2 (Fila 1)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 27, sector: 'Pabellón Central Sur · Columna 2 (Fila 2)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 28, sector: 'Pabellón Central Sur · Columna 2 (Fila 3)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 29, sector: 'Pabellón Central Sur · Columna 2 (Fila 4)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 30, sector: 'Pabellón Central Sur · Columna 2 (Fila 5)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 31, sector: 'Pabellón Central Norte · Columna 2 (Fila 1)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 32, sector: 'Pabellón Central Norte · Columna 2 (Fila 2)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 33, sector: 'Pabellón Central Norte · Columna 2 (Fila 3)', size: 9, dim: '3 × 3 m', reserved: true },
-  { id: 34, sector: 'Pabellón Central Norte · Columna 2 (Fila 4)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 35, sector: 'Pabellón Central Sur · Columna 3 (Fila 1)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 36, sector: 'Pabellón Central Sur · Columna 3 (Fila 2)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 37, sector: 'Pabellón Central Sur · Columna 3 (Fila 3)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 38, sector: 'Pabellón Central Sur · Columna 3 (Fila 4)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 39, sector: 'Pabellón Central Sur · Columna 3 (Fila 5)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 40, sector: 'Pabellón Central Norte · Columna 3 (Fila 1)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 41, sector: 'Pabellón Central Norte · Columna 3 (Fila 2)', size: 9, dim: '3 × 3 m', reserved: true },
-  { id: 42, sector: 'Pabellón Central Norte · Columna 3 (Fila 3)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 43, sector: 'Pabellón Central Norte · Columna 3 (Fila 4)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 44, sector: 'Pabellón Central Sur · Col. Oeste (Fila 1)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 45, sector: 'Pabellón Central Sur · Col. Oeste (Fila 2)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 46, sector: 'Pabellón Central Sur · Col. Oeste (Fila 3)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 47, sector: 'Pabellón Central Sur · Col. Oeste (Fila 4)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 48, sector: 'Pabellón Central Sur · Col. Oeste (Fila 5)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 49, sector: 'Pabellón Central Norte · Col. Oeste (Fila 1)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 50, sector: 'Pabellón Central Norte · Col. Oeste (Fila 2)', size: 9, dim: '3 × 3 m', reserved: true },
-  { id: 51, sector: 'Pabellón Central Norte · Col. Oeste (Fila 3)', size: 9, dim: '3 × 3 m', reserved: false },
-  { id: 52, sector: 'Pabellón Central Norte · Col. Oeste (Fila 4)', size: 9, dim: '3 × 3 m', reserved: false },
-];
-
-const STAND_COORDS: Record<number, { x: number; y: number; tx: number; ty: number }> = {
-  1: { x: 434, y: 292, tx: 451, ty: 304 },
-  2: { x: 434, y: 264, tx: 451, ty: 276 },
-  3: { x: 434, y: 236, tx: 451, ty: 248 },
-  4: { x: 343, y: 168, tx: 360, ty: 180 },
-  5: { x: 304, y: 168, tx: 321, ty: 180 },
-  6: { x: 212, y: 236, tx: 229, ty: 248 },
-  7: { x: 212, y: 264, tx: 229, ty: 276 },
-  8: { x: 212, y: 292, tx: 229, ty: 304 },
-  9: { x: 212, y: 372, tx: 229, ty: 384 },
-  10: { x: 212, y: 400, tx: 229, ty: 412 },
-  11: { x: 212, y: 428, tx: 229, ty: 440 },
-  12: { x: 304, y: 496, tx: 321, ty: 508 },
-  13: { x: 343, y: 496, tx: 360, ty: 508 },
-  14: { x: 434, y: 428, tx: 451, ty: 440 },
-  15: { x: 434, y: 400, tx: 451, ty: 412 },
-  16: { x: 434, y: 372, tx: 451, ty: 384 },
-  17: { x: 382, y: 456, tx: 399, ty: 468 },
-  18: { x: 382, y: 428, tx: 399, ty: 440 },
-  19: { x: 382, y: 400, tx: 399, ty: 412 },
-  20: { x: 382, y: 372, tx: 399, ty: 384 },
-  21: { x: 382, y: 344, tx: 399, ty: 356 },
-  22: { x: 382, y: 292, tx: 399, ty: 304 },
-  23: { x: 382, y: 264, tx: 399, ty: 276 },
-  24: { x: 382, y: 236, tx: 399, ty: 248 },
-  25: { x: 382, y: 208, tx: 399, ty: 220 },
-  26: { x: 343, y: 456, tx: 360, ty: 468 },
-  27: { x: 343, y: 428, tx: 360, ty: 440 },
-  28: { x: 343, y: 400, tx: 360, ty: 412 },
-  29: { x: 343, y: 372, tx: 360, ty: 384 },
-  30: { x: 343, y: 344, tx: 360, ty: 356 },
-  31: { x: 343, y: 292, tx: 360, ty: 304 },
-  32: { x: 343, y: 264, tx: 360, ty: 276 },
-  33: { x: 343, y: 236, tx: 360, ty: 248 },
-  34: { x: 343, y: 208, tx: 360, ty: 220 },
-  35: { x: 304, y: 456, tx: 321, ty: 468 },
-  36: { x: 304, y: 428, tx: 321, ty: 440 },
-  37: { x: 304, y: 400, tx: 321, ty: 412 },
-  38: { x: 304, y: 372, tx: 321, ty: 384 },
-  39: { x: 304, y: 344, tx: 321, ty: 356 },
-  40: { x: 304, y: 292, tx: 321, ty: 304 },
-  41: { x: 304, y: 264, tx: 321, ty: 276 },
-  42: { x: 304, y: 236, tx: 321, ty: 248 },
-  43: { x: 304, y: 208, tx: 321, ty: 220 },
-  44: { x: 265, y: 456, tx: 282, ty: 468 },
-  45: { x: 265, y: 428, tx: 282, ty: 440 },
-  46: { x: 265, y: 400, tx: 282, ty: 412 },
-  47: { x: 265, y: 372, tx: 282, ty: 384 },
-  48: { x: 265, y: 344, tx: 282, ty: 356 },
-  49: { x: 265, y: 292, tx: 282, ty: 304 },
-  50: { x: 265, y: 264, tx: 282, ty: 276 },
-  51: { x: 265, y: 236, tx: 282, ty: 248 },
-  52: { x: 265, y: 208, tx: 282, ty: 220 },
+/** Colores de estado de `docs/03` §0.1. */
+const STATUS_LABEL: Record<StandStatus, string> = {
+  disponible: 'Disponible',
+  bloqueado_temporal: 'Bloqueado temporal',
+  reservado: 'Reservado',
+  vendido: 'Vendido',
 };
 
-const PRICE_PER_M2 = 98; // $us por m² (misma tarifa que Hero y Packages)
+type StandFilter = 'all' | 'disponibles' | 'bloqueado_temporal' | 'reservado' | 'vendido';
+type ZoneFilter = 'all' | ZoneName;
+type TypeFilter = 'all' | StandType;
 
-// Número oficial de contacto para todas las solicitudes de EXPOINCO.
-const RESERVATIONS_WA = '59168166068';
+const ZONE_LABEL: Record<ZoneName, string> = {
+  este: 'Este',
+  oeste: 'Oeste',
+  norte: 'Norte',
+  sur: 'Sur',
+};
 
-const RESERVED_COUNT = STANDS.filter((s) => s.reserved).length;
-const AVAILABLE_COUNT = STANDS.length - RESERVED_COUNT;
-
-type StandFilter = 'all' | 'disponibles' | 'reservados';
-
-const matchesStandFilter = (stand: StandItem, filter: StandFilter) =>
-  filter === 'all' ||
-  (filter === 'disponibles' && !stand.reserved) ||
-  (filter === 'reservados' && stand.reserved);
+const TYPE_LABEL: Record<StandType, string> = {
+  interior: 'Interior',
+  exterior: 'Exterior',
+};
 
 export default function InteractivePlano() {
-  const [selectedId, setSelectedId] = useState<number>(1);
-  const [filter, setFilter] = useState<StandFilter>('all');
-  const [tooltip, setTooltip] = useState({ show: false, x: 0, y: 0, text: '' });
+  const [stands, setStands] = useState<PublicStand[]>([]);
+  const [packages, setPackages] = useState<PublicPackage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [selection, setSelection] = useState<Selection>(() =>
+    typeof sessionStorage === 'undefined' ? { items: [] } : loadSelection(),
+  );
+  const [selectedId, setSelectedId] = useState<string>('');
+  const [notice, setNotice] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StandFilter>('all');
+  const [zoneFilter, setZoneFilter] = useState<ZoneFilter>('all');
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [showPackages, setShowPackages] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const [tooltip, setTooltip] = useState({ show: false, x: 0, y: 0, text: '' });
 
-  // Si el filtro oculta el stand seleccionado, seleccionar el primer stand visible.
+  /** Estado anterior por id, para detectar cambios sobre stands seleccionados. */
+  const previousStatus = useRef<Map<string, StandStatus>>(new Map());
+  /** La lectura de `?stands=…` se hace una sola vez, con los datos ya cargados. */
+  const urlRead = useRef(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      const [standRows, packageRows] = await Promise.all([
+        api.get<PublicStand[]>('/v1/public/stands'),
+        api.get<PublicPackage[]>('/v1/public/packages'),
+      ]);
+
+      // Si un stand de la selección dejó de estar disponible, se quita y se avisa.
+      const before = previousStatus.current;
+      const dropped: string[] = [];
+      let next = loadSelection();
+      for (const item of next.items) {
+        const row = standRows.find((s) => s.id === item.standId);
+        const wasAvailable =
+          before.get(item.standId) === undefined || isSelectable(before.get(item.standId)!);
+        if (!row || (!isSelectable(row.estado) && wasAvailable)) {
+          dropped.push(item.code);
+          next = removeStand(next, item.standId);
+        }
+      }
+      if (dropped.length > 0) {
+        setSelection(next);
+        saveSelection(next);
+        setNotice(
+          dropped.length === 1
+            ? `El stand ${dropped[0]} ya no está disponible y se quitó de tu selección.`
+            : `Los stands ${dropped.join(', ')} ya no están disponibles y se quitaron de tu selección.`,
+        );
+      }
+
+      previousStatus.current = new Map(standRows.map((s) => [s.id, s.estado]));
+      setStands(standRows);
+      setPackages(packageRows);
+      setLoadError('');
+
+      // `?stands=01,02` rellena la bandeja solo si está vacía (una sola vez).
+      if (!urlRead.current) {
+        urlRead.current = true;
+        const fromUrl = selectionFromSearch(window.location.search, standRows);
+        setSelection((current) => (current.items.length > 0 ? current : fromUrl));
+      }
+    } catch (error) {
+      setLoadError(
+        error instanceof NetworkError
+          ? error.message
+          : 'No pudimos cargar el plano. Intenta de nuevo en unos segundos.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Primera carga y refresco periódico (docs/03 §1.1: cada 10–15 s).
   useEffect(() => {
-    const selectedStand = STANDS.find((stand) => stand.id === selectedId);
-    if (selectedStand && !matchesStandFilter(selectedStand, filter)) {
-      const firstVisibleStand = STANDS.find((stand) => matchesStandFilter(stand, filter));
-      if (firstVisibleStand) setSelectedId(firstVisibleStand.id);
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  useEffect(() => {
+    saveSelection(selection);
+  }, [selection]);
+
+  const filtered = useMemo(
+    () =>
+      stands.filter(
+        (s) =>
+          (zoneFilter === 'all' || s.zona === zoneFilter) &&
+          (typeFilter === 'all' || s.tipo === typeFilter) &&
+          (statusFilter === 'all' ||
+            (statusFilter === 'disponibles' ? s.estado === 'disponible' : s.estado === statusFilter)),
+      ),
+    [stands, zoneFilter, typeFilter, statusFilter],
+  );
+
+  const byId = useMemo(() => new Map(stands.map((s) => [s.id, s])), [stands]);
+  const current = byId.get(selectedId) ?? filtered[0] ?? stands[0];
+  const total = useMemo(() => computeTotal(selection, stands, packages), [selection, stands, packages]);
+
+  const counts = useMemo(() => {
+    const c: Record<StandStatus, number> = {
+      disponible: 0,
+      bloqueado_temporal: 0,
+      reservado: 0,
+      vendido: 0,
+    };
+    for (const s of stands) c[s.estado] += 1;
+    return c;
+  }, [stands]);
+
+  const toggle = (stand: PublicStand) => {
+    if (!isSelectable(stand.estado)) return;
+    const already = selection.items.some((i) => i.standId === stand.id);
+    if (!already && selection.items.length >= MAX_STANDS) {
+      setNotice(`Puedes elegir hasta ${MAX_STANDS} stands por solicitud.`);
+      return;
     }
-  }, [filter, selectedId]);
+    setNotice('');
+    setSelection(already ? removeStand(selection, stand.id) : addStand(selection, stand));
+    setSelectedId(stand.id);
+  };
 
-  const currentStand = STANDS.find((s) => s.id === selectedId) || STANDS[0];
-  const estimatedPrice = currentStand.size * PRICE_PER_M2;
-
-  const handleMapClick = (e: MouseEvent<HTMLDivElement>) => {
+  const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = (e.target as HTMLElement).closest('.stand-node');
-    if (target) {
-      const id = parseInt(target.getAttribute('data-id') || '', 10);
-      const stand = STANDS.find((item) => item.id === id);
-      if (stand && matchesStandFilter(stand, filter)) setSelectedId(id);
-    }
+    const id = target?.getAttribute('data-id');
+    if (id && byId.has(id)) setSelectedId(id);
   };
 
-  const handleStandKeyDown = (e: KeyboardEvent<SVGGElement>, id: number) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      const stand = STANDS.find((item) => item.id === id);
-      if (stand && matchesStandFilter(stand, filter)) setSelectedId(id);
-    }
-  };
-
-  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = (e.target as HTMLElement).closest('.stand-node');
     if (!target || !containerRef.current) {
       setTooltip((prev) => ({ ...prev, show: false }));
       return;
     }
-    const id = parseInt(target.getAttribute('data-id') || '', 10);
-    const stand = STANDS.find((s) => s.id === id);
+    const id = target.getAttribute('data-id') ?? '';
+    const stand = byId.get(id);
     if (!stand) return;
-
     const rect = containerRef.current.getBoundingClientRect();
-    const statusText = stand.reserved ? 'Reservado' : 'Disponible';
-    const priceText = (stand.size * PRICE_PER_M2).toLocaleString('es-BO');
-
     setTooltip({
       show: true,
       x: e.clientX - rect.left,
       y: e.clientY - rect.top,
-      text: `STAND ${String(stand.id).padStart(2, '0')} · ${statusText} · $us ${priceText}`,
+      text: `STAND ${stand.code} · ${STATUS_LABEL[stand.estado]} · $us ${stand.precio.toLocaleString('es-BO')}`,
     });
   };
 
@@ -205,44 +216,96 @@ export default function InteractivePlano() {
           <span className="section-tag">Plano del pabellón</span>
           <h2>Elige tu ubicación</h2>
           <p>
-            Plano oficial del Polideportivo Héroes de Octubre. Haz clic sobre
-            cualquier stand para consultar medidas, disponibilidad y cotización inmediata.
+            Plano oficial del Polideportivo Héroes de Octubre. Selecciona hasta {MAX_STANDS} stands
+            para tu solicitud; la disponibilidad se actualiza en tiempo real.
           </p>
         </motion.div>
 
+        {loading && !loadError && (
+          <div className="plan-loading" role="status">
+            Cargando disponibilidad del plano…
+          </div>
+        )}
+        {loadError && (
+          <div className="form-error-summary" role="alert">
+            {loadError}{' '}
+            <button type="button" className="linklike" onClick={() => void refresh()}>
+              Reintentar
+            </button>
+          </div>
+        )}
+        {notice && (
+          <div className="plan-notice" role="status">
+            {notice}
+          </div>
+        )}
+
         <div className="plan-layout">
-          <div className="arena-frame">
-            <div className="venue-tag">
+          <div className="venue-frame">
+            <div className="venue-caption">
               <div className="venue-info-left">
                 <strong>Polideportivo Héroes de Octubre</strong>
-                <span>El Alto · Capacidad {STANDS.length} Stands</span>
+                <span>El Alto · Capacidad {stands.length} Stands</span>
               </div>
-              <div className="stands-filter-btns">
+              <div className="stands-filter-group" role="group" aria-label="Filtrar por estado">
                 <button
                   type="button"
-                  className={`btn-filter-stand ${filter === 'all' ? 'active' : ''}`}
-                  aria-pressed={filter === 'all'}
-                  onClick={() => setFilter('all')}
+                  className={`stand-filter-btn ${statusFilter === 'all' ? 'active' : ''}`}
+                  aria-pressed={statusFilter === 'all'}
+                  onClick={() => setStatusFilter('all')}
                 >
-                  Todos ({STANDS.length})
+                  Todos ({stands.length})
                 </button>
                 <button
                   type="button"
-                  className={`btn-filter-stand ${filter === 'disponibles' ? 'active' : ''}`}
-                  aria-pressed={filter === 'disponibles'}
-                  onClick={() => setFilter('disponibles')}
+                  className={`stand-filter-btn ${statusFilter === 'disponibles' ? 'active' : ''}`}
+                  aria-pressed={statusFilter === 'disponibles'}
+                  onClick={() => setStatusFilter('disponibles')}
                 >
-                  Disponibles ({AVAILABLE_COUNT})
+                  Disponibles ({counts.disponible})
                 </button>
                 <button
                   type="button"
-                  className={`btn-filter-stand ${filter === 'reservados' ? 'active' : ''}`}
-                  aria-pressed={filter === 'reservados'}
-                  onClick={() => setFilter('reservados')}
+                  className={`stand-filter-btn ${statusFilter === 'reservado' ? 'active' : ''}`}
+                  aria-pressed={statusFilter === 'reservado'}
+                  onClick={() => setStatusFilter('reservado')}
                 >
-                  Reservados ({RESERVED_COUNT})
+                  Reservados ({counts.reservado})
                 </button>
               </div>
+            </div>
+
+            <div className="plan-filters">
+              <label>
+                Zona
+                <select value={zoneFilter} onChange={(e) => setZoneFilter(e.target.value as ZoneFilter)}>
+                  <option value="all">Todas</option>
+                  {(Object.keys(ZONE_LABEL) as ZoneName[]).map((z) => (
+                    <option key={z} value={z}>
+                      {ZONE_LABEL[z]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Tipo
+                <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as TypeFilter)}>
+                  <option value="all">Todos</option>
+                  {(Object.keys(TYPE_LABEL) as StandType[]).map((t) => (
+                    <option key={t} value={t}>
+                      {TYPE_LABEL[t]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="plan-filter-check">
+                <input
+                  type="checkbox"
+                  checked={statusFilter === 'disponibles'}
+                  onChange={(e) => setStatusFilter(e.target.checked ? 'disponibles' : 'all')}
+                />
+                Solo disponibles
+              </label>
             </div>
 
             <div
@@ -288,26 +351,34 @@ export default function InteractivePlano() {
                   ▼ ACCESO PRINCIPAL SUR ▼
                 </text>
 
-                {STANDS.map((stand) => {
-                  const coords = STAND_COORDS[stand.id];
-                  if (!coords) return null;
-                  const isSelected = stand.id === selectedId;
-                  const isDimmed = !matchesStandFilter(stand, filter);
+                {stands.map((stand) => {
+                  const coords = stand.map;
+                  if (coords.x === null || coords.y === null) return null;
+                  const isSelected = selection.items.some((i) => i.standId === stand.id);
+                  const isFocused = stand.id === selectedId;
+                  const isDimmed =
+                    !filtered.some((f) => f.id === stand.id) || !isSelectable(stand.estado);
 
                   return (
                     <g
                       key={stand.id}
-                      className={`stand-node ${stand.reserved ? 'reserved' : ''} ${isSelected ? 'active' : ''} ${isDimmed ? 'dimmed' : ''}`}
+                      className={`stand-node status-${stand.estado} ${isSelected ? 'active' : ''} ${isFocused ? 'focused' : ''} ${isDimmed ? 'dimmed' : ''}`}
                       data-id={stand.id}
                       role="button"
                       tabIndex={isDimmed ? -1 : 0}
                       aria-pressed={isSelected}
-                      aria-label={`Stand ${stand.id}, ${stand.reserved ? 'reservado' : 'disponible'}, ${stand.size} metros cuadrados`}
-                      onKeyDown={(e) => handleStandKeyDown(e, stand.id)}
+                      aria-label={`Stand ${stand.code}, ${STATUS_LABEL[stand.estado]}, ${stand.area_m2} metros cuadrados`}
+                      onClick={() => toggle(stand)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggle(stand);
+                        }
+                      }}
                     >
                       <rect className="stand-box" x={coords.x} y={coords.y} width="34" height="24" rx="3" />
-                      <text className="stand-num" x={coords.tx} y={coords.ty}>
-                        {stand.id}
+                      <text className="stand-num" x={coords.tx ?? coords.x + 17} y={coords.ty ?? coords.y + 12}>
+                        {stand.code}
                       </text>
                     </g>
                   );
@@ -317,73 +388,233 @@ export default function InteractivePlano() {
 
             <div className="legend">
               <div className="legend-item">
-                <span className="legend-swatch" style={{ background: 'var(--brick)' }} /> Disponible
+                <span className="legend-swatch swatch-free" /> Disponible
               </div>
               <div className="legend-item">
-                <span className="legend-swatch" style={{ background: 'var(--safety)' }} /> Seleccionado / Activo
+                <span className="legend-swatch swatch-hold" /> Bloqueado temporal
               </div>
               <div className="legend-item">
-                <span className="legend-swatch" style={{ background: '#333028', border: '1px dashed #544f43' }} /> Reservado
+                <span className="legend-swatch swatch-reserved" /> Reservado
+              </div>
+              <div className="legend-item">
+                <span className="legend-swatch swatch-sold" /> Vendido
+              </div>
+              <div className="legend-item">
+                <span className="legend-swatch swatch-active" /> Seleccionado
               </div>
             </div>
+
+            <button
+              type="button"
+              className="btn btn-outline plan-packages-btn"
+              aria-expanded={showPackages}
+              onClick={() => setShowPackages((v) => !v)}
+            >
+              {showPackages ? 'Ocultar paquetes' : 'Ver paquetes'}
+            </button>
+
+            {showPackages && (
+              <div className="plan-packages">
+                {packages.map((pkg) => (
+                  <article className="plan-package-card" key={pkg.id}>
+                    <h4>{pkg.name}</h4>
+                    <p className="plan-package-price">
+                      $us {pkg.price.toLocaleString('es-BO')}{' '}
+                      <span>({pkg.stands_count} stand{pkg.stands_count === 1 ? '' : 's'})</span>
+                    </p>
+                    <ul>
+                      {pkg.beneficios.map((b) => (
+                        <li key={b}>{b}</li>
+                      ))}
+                    </ul>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="stand-info" id="standInfo" aria-live="polite">
-            <span className="stand-id">STAND {String(currentStand.id).padStart(2, '0')}</span>
-            <h3>{currentStand.sector}</h3>
+            {current ? (
+              <>
+                <span className="stand-id">STAND {current.code}</span>
+                <h3>{current.sector || ZONE_LABEL[current.zona]}</h3>
 
-            <div className="stand-info-row">
-              <span className="k">Estado</span>
-              <span className="v">
-                <span className={`status-pill ${currentStand.reserved ? 'taken' : 'free'}`}>
-                  {currentStand.reserved ? 'Reservado' : 'Disponible'}
-                </span>
-              </span>
-            </div>
+                <div className="stand-info-row">
+                  <span className="k">Estado</span>
+                  <span className="v">
+                    <span className={`status-pill status-${current.estado}`}>
+                      {STATUS_LABEL[current.estado]}
+                    </span>
+                  </span>
+                </div>
+                <div className="stand-info-row">
+                  <span className="k">Zona</span>
+                  <span className="v">{ZONE_LABEL[current.zona]}</span>
+                </div>
+                <div className="stand-info-row">
+                  <span className="k">Tipo</span>
+                  <span className="v">{TYPE_LABEL[current.tipo]}</span>
+                </div>
+                <div className="stand-info-row">
+                  <span className="k">Superficie</span>
+                  <span className="v">{current.area_m2} m² (3 × 3 m)</span>
+                </div>
+                <div className="stand-info-row">
+                  <span className="k">Precio oficial</span>
+                  <span className="v">
+                    $us {current.precio.toLocaleString('es-BO')} {current.moneda}
+                  </span>
+                </div>
 
-            <div className="stand-info-row">
-              <span className="k">Superficie</span>
-              <span className="v">{currentStand.size} m² ({currentStand.dim})</span>
-            </div>
+                <div className="stand-price">
+                  <span className="lbl">Inversión estimada:</span>
+                  <span className="amt">$us {current.precio.toLocaleString('es-BO')}</span>
+                  <span className="cur">Dólares Americanos · Facturado</span>
+                </div>
 
-            <div className="stand-info-row">
-              <span className="k">Tarifa oficial</span>
-              <span className="v">$us {PRICE_PER_M2} / m²</span>
-            </div>
+                <div className="stand-includes">
+                  <h4>Beneficios estándar:</h4>
+                  <ul>
+                    <li>Estructura modular de aluminio perfil estándar</li>
+                    <li>Panel de fondo y laterales blancos</li>
+                    <li>Cenefa con nombre de la empresa</li>
+                    <li>Iluminación spot LED orientable</li>
+                    <li>1 punto de toma eléctrica monofásica</li>
+                    <li>Acreditaciones para personal expositor</li>
+                    <li>Inclusión en catálogo y directorio web</li>
+                  </ul>
+                </div>
 
-            <div className="stand-price">
-              <span className="lbl">Inversión estimada:</span>
-              <span className="amt">$us {estimatedPrice.toLocaleString('es-BO')}</span>
-              <span className="cur">Dólares Americanos · Facturado</span>
-            </div>
-
-            <div className="stand-includes">
-              <h4>Incluye:</h4>
-              <ul>
-                <li>Estructura modular de aluminio perfil estándar</li>
-                <li>Panel de fondo y laterales blancos</li>
-                <li>Cenefa con nombre de la empresa</li>
-                <li>Iluminación spot LED orientable</li>
-                <li>1 punto de toma eléctrica monofásica</li>
-                <li>Acreditaciones para personal expositor</li>
-                <li>Inclusión en catálogo y directorio web</li>
-              </ul>
-            </div>
-
-            <a
-              href={`https://wa.me/${RESERVATIONS_WA}?text=${encodeURIComponent(
-                currentStand.reserved
-                  ? `Hola, deseo consultar la lista de espera del stand ${String(currentStand.id).padStart(2, '0')} de EXPOINCO 2027.`
-                  : `Hola, deseo solicitar información para reservar el stand ${String(currentStand.id).padStart(2, '0')} de EXPOINCO 2027.`,
-              )}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-primary"
-              style={{ width: '100%', justifyContent: 'center' }}
-            >
-              {currentStand.reserved ? 'Consultar lista de espera' : 'Reservar este Stand'}
-            </a>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ width: '100%', justifyContent: 'center' }}
+                  disabled={!isSelectable(current.estado)}
+                  onClick={() => toggle(current)}
+                >
+                  {selection.items.some((i) => i.standId === current.id) ? (
+                    <>
+                      <Trash2 size={16} aria-hidden="true" /> Quitar de la selección
+                    </>
+                  ) : (
+                    <>
+                      <Plus size={16} aria-hidden="true" /> Seleccionar stand
+                    </>
+                  )}
+                </button>
+                {!isSelectable(current.estado) && (
+                  <p className="plan-unavailable">
+                    Este stand no está disponible en este momento. Elige otro o consulta a un
+                    ejecutivo.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p>{loading ? 'Cargando el plano…' : 'No hay stands para mostrar.'}</p>
+            )}
           </div>
+        </div>
+
+        {/* Bandeja de selección (docs/03 §1.1) */}
+        <div className="plan-tray" aria-live="polite">
+          <div className="plan-tray-head">
+            <strong>
+              Tu selección ({selection.items.length}/{MAX_STANDS})
+            </strong>
+            {selection.items.length > 0 && (
+              <button type="button" className="linklike" onClick={() => setSelection({ items: [] })}>
+                Vaciar
+              </button>
+            )}
+          </div>
+
+          {selection.items.length === 0 ? (
+            <p className="plan-tray-empty">
+              Elige un stand en el plano para empezar tu solicitud.
+            </p>
+          ) : (
+            <>
+              <div className="plan-tray-items">
+                {selection.items.map((item) => {
+                  const stand = byId.get(item.standId);
+                  const options = packages.filter(
+                    (p) => !stand || p.aplica_a === 'ambos' || p.aplica_a === stand.tipo,
+                  );
+                  return (
+                    <div className="plan-tray-item" key={item.standId}>
+                      <div>
+                        <strong>Stand {item.code}</strong>
+                        <span>
+                          {stand ? `${stand.area_m2} m² · ${ZONE_LABEL[stand.zona]} · ${TYPE_LABEL[stand.tipo]}` : ''}
+                        </span>
+                      </div>
+                      <select
+                        aria-label={`Opción de compra del stand ${item.code}`}
+                        value={item.packageId ?? 'solo'}
+                        onChange={(e) =>
+                          setSelection(
+                            setPackage(selection, item.standId, e.target.value === 'solo' ? null : e.target.value),
+                          )
+                        }
+                      >
+                        <option value="solo">Solo stand (beneficios estándar)</option>
+                        {options.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} · $us {p.price.toLocaleString('es-BO')} ({p.stands_count} stand
+                            {p.stands_count === 1 ? '' : 's'})
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="plan-tray-remove"
+                        aria-label={`Quitar el stand ${item.code}`}
+                        onClick={() => setSelection(removeStand(selection, item.standId))}
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="plan-tray-total">
+                {total.lines.map((line) => (
+                  <div className="plan-tray-line" key={line.label}>
+                    <span>{line.label}</span>
+                    <span>$us {line.amount.toLocaleString('es-BO')}</span>
+                  </div>
+                ))}
+                <div className="plan-tray-line grand">
+                  <span>Total referencial</span>
+                  <span>
+                    $us {total.total.toLocaleString('es-BO')} {total.moneda}
+                  </span>
+                </div>
+              </div>
+
+              {total.warnings.map((w) => (
+                <p className="field-error" key={w}>
+                  {w}
+                </p>
+              ))}
+
+              <a
+                className={`btn btn-primary plan-tray-cta ${total.warnings.length > 0 ? 'disabled' : ''}`}
+                href={total.warnings.length > 0 ? undefined : '/solicitud'}
+                aria-disabled={total.warnings.length > 0}
+                onClick={(e) => {
+                  if (total.warnings.length > 0) {
+                    e.preventDefault();
+                    return;
+                  }
+                  saveSelection(selection);
+                }}
+              >
+                <Check size={16} aria-hidden="true" /> Reservar
+              </a>
+            </>
+          )}
         </div>
       </div>
     </section>

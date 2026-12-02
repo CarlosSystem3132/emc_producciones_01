@@ -36,9 +36,26 @@ class LeadOut(BaseModel):
     discard_reason: str | None = None
     created_at: datetime
     company_name: str | None = None
+    # Contacto para la fila de «Mis oportunidades» (docs/03 §4.2).
+    contact_name: str = ""
+    contact_email: str = ""
+    contact_whatsapp: str = ""
+    contact_phone: str = ""
     items: list[LeadItemOut] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}
+
+
+class TimelineEntryOut(BaseModel):
+    """Fila de la línea de tiempo de la ficha (docs/03 §4.4)."""
+
+    id: str
+    # actividad | etapa | documento | envio | sistema
+    kind: str
+    at: datetime
+    title: str
+    detail: str = ""
+    actor: str = ""
 
 
 class LeadPatch(BaseModel):

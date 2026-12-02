@@ -1,0 +1,29 @@
+---
+/**
+ * Restablecimiento de contraseña (docs/03 §2).
+ *
+ * El enlace firmado llega por correo con `?token=…`; el formulario lo lee de la
+ * URL en el navegador (la página es estática).
+ */
+import '../../styles/global.css';
+import '../../styles/panel.css';
+import LoginForm from '../../components/panel/LoginForm.tsx';
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Restablecer contraseña | Panel EXPOINCO 2027</title>
+    <link rel="icon" type="image/jpeg" href="/assets/expoinco-logo.jpg" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;600;700&family=Work+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body class="panel-body">
+    <LoginForm client:load initialMode="reset" />
+  </body>
+</html>

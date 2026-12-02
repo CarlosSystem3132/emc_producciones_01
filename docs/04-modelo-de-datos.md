@@ -314,6 +314,7 @@ Prefijo `/v1`. Errores `application/problem+json` con `code` estable. Paginació
 | GET | `/stands` | Estado básico de cada stand, con ETag |
 | GET | `/packages` | Paquetes activos |
 | GET | `/event` | Datos públicos del evento |
+| GET | `/rubros` | Rubros activos (`id`, `name`) para el selector del formulario (docs/03 §1.2); el CRUD sigue en `/v1/admin/settings/rubros` |
 | POST | `/requests` | Formulario: crea empresa, contacto y lead; asigna; bloquea; devuelve código, expiración, ejecutivo y enlaces |
 | GET | `/requests/{code}/constancia` | PDF por URL firmada |
 | POST | `/whatsapp-leads` | Formulario corto; devuelve enlace `wa.me` |
@@ -323,6 +324,11 @@ Prefijo `/v1`. Errores `application/problem+json` con `code` estable. Paginació
 ### 6.2 Autenticación (`/v1/auth`)
 
 `POST /login`, `/refresh`, `/logout`, `GET /me`, `POST /password/change`, `/password/forgot`, `/password/reset`.
+
+`/password/forgot` responde siempre con el mismo mensaje (exista o no el correo) y
+encola el enlace firmado (`SIGNING_SECRET`, vigencia 1 h) en `outbound_messages`;
+`/password/reset` aplica la contraseña, la marca como ya configurada y revoca las
+sesiones. Ambas limitan la tasa por IP.
 
 ### 6.3 Administrador (`/v1/admin`)
 
@@ -359,7 +365,7 @@ Prefijo `/v1`. Errores `application/problem+json` con `code` estable. Paginació
 | Grupo | Rutas principales |
 |---|---|
 | Inicio | `GET /home`, `GET /notifications`, `POST /notifications/{id}/read`, `GET /announcements`, `POST /announcements/{id}/read` |
-| Oportunidades | `GET /leads`, `GET /leads/{id}`, `PATCH /leads/{id}`, `POST /leads/{id}/activities`, `/first-contact`, `/stage`, `/discard` |
+| Oportunidades | `GET /leads`, `GET /leads/{id}`, `GET /leads/{id}/timeline` (actividades, etapas, documentos, envíos y avisos del sistema), `PATCH /leads/{id}`, `POST /leads/{id}/activities`, `/first-contact`, `/stage`, `/discard` |
 | Precios | `PATCH /leads/{id}/items/{item}` (descuento dentro del tope; si no, solicita aprobación) |
 | Cartera | `GET/POST /companies`, `PATCH /companies/{id}`, `POST /imports`, `POST /imports/{id}/confirm`, `POST /companies/{id}/do-not-contact` |
 | Invitaciones | `POST /companies/invite` (selección de la cartera; entra a la cola de Difusión) |

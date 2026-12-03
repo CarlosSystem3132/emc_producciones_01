@@ -1,107 +1,73 @@
 # AGENTS.md — Plataforma Comercial EMC Expo El Alto 2027
 
-## Estado actual del proyecto
+## Estado actual
 
-El código fuente de la página web pública ya existe y fue reconstruido en Astro. La IA **no debe reconstruirla ni generar un nuevo diseño**.
+La página web pública **ya existe** en Astro (plano de 52 stands con precio y beneficios básicos, 3 paquetes, botón flotante de WhatsApp). La IA **no la reconstruye ni rediseña**.
 
-La página actual incluye: información del evento, plano de stands, paquetes, botón flotante de WhatsApp y estructura visual implementada.
+### Backend (actualizado 01-dic-2026)
 
-### Estado del backend (actualizado 01-dic-2026)
+La **Fase 0 (Fundamentos)** está implementada y validada en `backend/`:
 
-La **Fase 0 (Fundamentos)** está implementada y validada en `backend/` (construida desde cero el 01-dic-2026; el repositorio no contenía código backend):
+- API FastAPI + n8n + migraciones Alembic + Docker Compose + CI (ruff, mypy, migraciones, pytest, pip-audit, npm audit).
+- Esquema inicial (identidad, inventario y comercial base) con `citext`, `pg_trgm` y `unaccent`.
+- Autenticación y roles: login, refresh rotativo (cookie httpOnly), logout, `/me`, cambio de contraseña; Argon2id + JWT; bloqueo tras intentos fallidos.
+- Semillas idempotentes (`python -m app.seeds.seed`): 52 stands desde `docs/data/stands-52.json` (archivo del repositorio), paquetes, rubros, ajustes, usuarios y 5 empresas de ejemplo (detalle en `backend/README.md`).
+- 17 pruebas funcionales en verde contra PostgreSQL real.
 
-- API FastAPI + migraciones Alembic + Dockerfile + Docker Compose (`api`, `n8n`, `db`, `mailpit`) + CI (ruff, mypy, migraciones, pytest, pip-audit, npm audit).
-- Esquema inicial (identidad, inventario y comercial base; `docs/04` §1.1–§1.3) con extensiones `citext`, `pg_trgm` y `unaccent`.
-- Autenticación y roles: login, refresh rotativo (cookie httpOnly) con detección de reuso, logout, `/me` y cambio de contraseña; Argon2id + JWT; bloqueo tras intentos fallidos.
-- Guardia `/v1/internal/*` con `X-Internal-Key` y rutas de salud (`/health`, `/ready`).
-- Semillas idempotentes (`python -m app.seeds.seed`): 52 stands desde `docs/data/stands-52.json` (derivado del plano del frontend; pendiente de confirmación), paquetes, rubros, ajustes, usuarios y 5 empresas de ejemplo (detalles y credenciales de desarrollo en `backend/README.md`).
-- 25 pruebas funcionales en verde contra PostgreSQL real (sin Docker: `backend/scripts/setup-dev-pg.sh`).
-
-La **Fase 1 (núcleo comercial)** está implementada y validada (01-dic-2026, sobre la Fase 0):
-
-- Migración de ajuste de la Fase 1 (`automation_runs`, `notifications`, `outbound_messages` con `claim_token`/`idempotency_key`, etc.) que alinea el esquema con `docs/04-modelo-de-datos.md`.
-- API completa de la fase (`/v1/admin/*`, `/v1/exec/*`): usuarios y ejecutivos, ajustes/rubros/evento, zonas/stands/paquetes, regla de precio stand/paquete, máquina de estados con bloqueo atómico y liberación de bloqueos, venta directa, empresas y contactos, importación Excel/CSV con duplicados (AF-05), asignación equitativa, cola de duplicados y auditoría.
-- 68 pruebas funcionales en verde contra PostgreSQL real; ruff y mypy limpios. Criterios de salida cumplidos: 10 intentos simultáneos sobre un stand dan 1 éxito; pruebas de permisos entre ejecutivos; 5 empresas importadas.
-
-La **Fase 2 (flujo público, panel del ejecutivo y n8n base)** está implementada
-en código (02-dic-2026): flujo público conectado (plano, solicitud con bloqueo,
-constancia PDF, WhatsApp y chat FAQ), panel del ejecutivo completo (§4 de
-`docs/03`, incluidos «Mis reportes»), panel administrador básico (§3, sin las
-pantallas de las fases 3–5), pantalla de Presidencia (§5, solo lectura),
-endpoints internos y los 5 workflows n8n de la fase. **107 pruebas en verde**,
-ruff y mypy limpios, `astro build` (28 páginas) y `tsc` sin errores.
-Queda la **salida a producción** (criterio de salida de `docs/09` §1; requiere
-las cuentas del dueño y la guía de `docs/11` §3) y los pendientes de decisión
-señalados en `backend/README.md`. Detalle de alcance y decisiones:
-`backend/README.md` y `docs/11-informe-fase-2-y-despliegue-docker.md`.
-
-La **Fase 3 (documentos y difusión)** está implementada en backend (02-dic-2026,
-con visto bueno del dueño para avanzar sin cerrar aún la salida a producción de
-la Fase 2): plantillas con bloques y versiones (§3.13, `docs/07` §5–§6),
-asistente «Nuevo documento» con ciclo Borrador/En revisión/Aprobado/Enviado y
-marca de agua en contratos (AF-07/08), campañas por lotes con lista de
-exclusión (AF-06/15), seguimiento N2 (`followups_n2`) y envío de invitaciones
-desde la cartera. **126 pruebas en verde**, ruff y mypy limpios;
-`design/render_test.py` en verde (diseño EXPOINCO intacto). El frontend de las
-pantallas §3.13–§3.15 y §4.7–§4.8 se entrega en esta misma fase. Queda la
-prueba de salida con el dueño («invitación a las 5 empresas de la base sin
-incidentes; contrato borrador aprobado»).
-
-El siguiente alcance de código es la **Fase 3 (documentos y difusión)**, pero no
-se comienza sin el visto bueno del dueño: primero se cierra la salida a
-producción de la Fase 2 (`docs/09-plan-de-desarrollo.md` §1).
+Sigue la **Fase 1** (`docs/09` §1), que incluye una migración de ajuste del esquema a `docs/04`. No se adelantan otras fases.
 
 ## Qué se construye
 
-Plataforma para vender los 52 stands de la Expo EMC El Alto 2027 (21, 22 y 23 de abril de 2027): sitio público Astro conectado a una API FastAPI con PostgreSQL; tres paneles (administrador, ejecutivo, Presidencia de solo lectura); inventario con bloqueo temporal; CRM; documentos PDF; correo y tareas programadas con **n8n**; agentes de IA acotados. El administrador es la única autoridad sobre datos de negocio.
+Plataforma para vender los 52 stands de la Expo EMC El Alto 2027 (21, 22 y 23 de abril de 2027): sitio público conectado a una API FastAPI con PostgreSQL; paneles de administrador, ejecutivo y Presidencia (solo lectura); inventario con bloqueo temporal; CRM con seguimiento por etapas; documentos PDF; correo e invitaciones por n8n; chat con IA. El administrador es la única autoridad sobre los datos de negocio.
 
-Despliegue: sitio y paneles en Hostinger, API en Render, base en Neon, n8n en Northflank, archivos en Cloudflare R2 (`docs/08-entornos-y-despliegue.md`).
+Despliegue: Hostinger (sitio y paneles), Render (API), Neon (base), Northflank (n8n), Cloudflare R2 (archivos). Ver `docs/08`.
 
 ## Qué debe hacer la IA
 
-- Analizar el código Astro existente: páginas, componentes, layouts, rutas, estilos y librerías.
-- Reutilizar estructura, diseño y componentes; agregar únicamente los módulos faltantes.
-- Integrar autenticación, base de datos, paneles, formularios, reservas, n8n y agentes.
-- Proponer los cambios antes de modificar archivos importantes y mantener la compatibilidad con el diseño actual.
+- Analizar el código Astro existente y reutilizar su estructura, diseño y componentes.
+- Agregar únicamente los módulos faltantes (conexión a la API, paneles, formularios, plano interactivo).
+- Todo **responsive**; detalles y formularios en **ventanas flotantes**, sin cambiar de pantalla (`docs/03` §0).
+- Proponer los cambios antes de modificar archivos importantes.
 
-## Orden de lectura obligatorio
+## Orden de lectura
 
 1. `AGENTS.md`.
-2. `docs/01-objetivos-y-alcances.md` (alcance y datos de negocio) y `docs/09-plan-de-desarrollo.md` (stack y fases).
-3. Según la tarea: `docs/02` (arquitectura), `docs/03` (pantallas), `docs/04` (modelo y API), `docs/05` (flujos por rol), `docs/06` (automatización y n8n), `docs/07` (plantillas), `docs/08` (entornos).
+2. `docs/01` (alcance y datos de negocio) y `docs/09` (stack y fases).
+3. Según la tarea: `docs/02` a `docs/08`.
 
-Se leen solo los apartados de la tarea, pero siempre: `02` §1 y §3, `04` §1.8, §2, §5 y §6.6, y `06` §0.
+Siempre se leen `02` §1 y §3, `04` §1.8, §2, §5 y §6.6, y `06` §0.
 
 ## Reglas innegociables
 
-1. **No inventes datos de negocio.** Precios, textos legales, zonas y plazos salen de los documentos o de Configuración. Si falta algo, pregunta antes de codificar.
-2. **Lo excluido no se implementa** (`docs/01` §4).
-3. **La IA propone, el backend decide.** Ninguna regla crítica (estado de stand, precio, permiso, envío) depende de la salida de un LLM.
-4. **n8n orquesta, la API decide.** No hay workers, colas ni tareas en segundo plano dentro de la API; la cola de envíos es `outbound_messages`. La API nunca abre conexiones SMTP: el correo sale solo por n8n, y las credenciales SMTP viven solo en n8n. n8n no se conecta a la base de la aplicación; solo llama a `/v1/internal/*` (`docs/04` §6.6). Los routers de `internal/` son delgados y no duplican lógica.
+1. **No inventes datos de negocio.** Precios, textos legales y plazos salen de los documentos o de Configuración. Si falta algo, pregunta antes de codificar.
+2. **Lo excluido no se implementa** (`docs/01` §3). No agregues funcionalidades que los documentos no pidan.
+3. **La IA propone, el backend decide.** La IA solo se usa en el chat; ninguna regla crítica depende de ella.
+4. **n8n orquesta, la API decide.** Son 4 workflows (`docs/06` §3). Sin workers, colas ni tareas en segundo plano en la API; la cola de envíos es `outbound_messages`. La API nunca abre SMTP: el correo sale solo por n8n desde el correo de EMC, y las credenciales SMTP viven solo en n8n. n8n no accede a la base; solo llama a `/v1/internal/*` (`docs/04` §6.6). Los routers `internal/` son delgados.
 5. **Intocables:** bloqueo atómico, auditoría, permisos entre ejecutivos, lista de exclusión, respaldos.
-6. **Precio:** el paquete incluye sus stands y reemplaza su precio; nunca se suman (`docs/04` §1.8).
-7. **Contratos:** nunca se envían sin aprobación humana. Los datos de clientes reales no van a LLM gratuitos.
-8. **Toda transición de estado de stand** escribe `stand_events` y `audit_log` en la misma transacción.
-9. **Secretos solo en variables de entorno**; nunca en el código, los logs ni los prompts.
-10. **Textos de interfaz con claves de traducción.** Idioma de la interfaz: español.
-11. **Los PDF usan el diseño EXPOINCO** (`docs/07`, `templates/layouts/expoinco/`); no se rediseña sin aprobación.
-12. **Una fase a la vez.** No adelantes alcance de otra fase.
+6. **Precio:** cada paquete es individual (un stand); incluye el stand y reemplaza su precio; nunca se suman (`docs/04` §1.8).
+7. **Estados del stand:** el sitio muestra 3 (Disponible, Reservado, Vendido); los paneles muestran todos (`docs/03` §0).
+8. **Plantillas:** publicar una versión la aprueba; los ejecutivos usan las publicadas sin aprobación por documento. Los datos de clientes reales no van a LLM gratuitos.
+9. **Toda transición de estado de stand** escribe `stand_events` y `audit_log` en la misma transacción.
+10. **Secretos solo en variables de entorno**; nunca en código, logs ni prompts.
+11. **Textos de interfaz con claves de traducción**; idioma: español.
+12. **Los PDF usan el diseño EXPOINCO** (`docs/07`, `templates/layouts/expoinco/`); no se rediseña sin aprobación.
+13. **Una fase a la vez.**
 
 ## Forma de trabajo con el dueño
 
 - Entrega **archivos completos y corregidos**, no parches parciales.
-- Valida antes de entregar con las pruebas funcionales de la tarea.
-- Comunica en términos técnicos y concretos. Si algo del documento es ambiguo o contradictorio, detente y pregunta; no lo resuelvas por tu cuenta.
+- Valida con las pruebas funcionales de la tarea antes de entregar.
+- Comunica en términos técnicos y concretos. Si algo es ambiguo o contradictorio, detente y pregunta.
 - Si una decisión cambia el comportamiento, actualiza el documento afectado (y `docs/06` si toca automatizaciones) en la misma entrega.
 
-## Definición de terminado (cada tarea)
+## Definición de terminado
 
 - [ ] Código importable, limpio y sin funciones duplicadas.
-- [ ] Pruebas funcionales de la tarea en verde.
+- [ ] Pruebas funcionales en verde.
 - [ ] Documentación actualizada.
 
 ## Reglas de código y estructura (innegociables)
 
-- Desarrollar siempre con estructura definida y clara.
-- Nunca desarrollar código duplicado, redundante ni innecesario.
-- Mantener el código limpio; centralizar las funciones reutilizables.
+- Estructura definida y clara.
+- Nada de código duplicado, redundante ni innecesario.
+- Código limpio; funciones reutilizables centralizadas.

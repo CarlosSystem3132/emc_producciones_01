@@ -2,7 +2,7 @@
 
 ## Plataforma Comercial EMC Expo El Alto 2027
 
-Versión 1.3 · 1 de diciembre de 2026 · Pantallas de plantillas y documentos: `03` §3.13, §3.14. Flujo de generación: `06` AF-07.
+Versión 1.4 · 3 de diciembre de 2026 · Pantallas de plantillas y documentos: `03` §3.6, §3.7. Flujo de generación: `06` AF-05.
 
 ---
 
@@ -55,7 +55,7 @@ El layout recibe campos **ya formateados** por el backend; el administrador no l
 | Campo del layout | Origen |
 |---|---|
 | `empresa.razon_social` | Empresa del lead |
-| `contacto.nombre`, `contacto.cargo` | Contacto |
+| `contacto.nombre`, `contacto.cargo` (pueden estar vacíos), `contacto.saludo` | Contacto; el saludo es «Estimado/a {nombre}» o, sin nombre, «Estimados señores de {empresa}» |
 | `remitente.razon_social`, `remitente.area`, `remitente.ciudad`, `remitente.correo`, `remitente.whatsapp`, `remitente.telefono_fijo`, `remitente.direccion`, `sitio.url` | Configuración |
 | `remitente.whatsapp_url` (`wa.me/…`), `remitente.telefono_fijo_tel`, `remitente.mapa_url` | Derivados por el backend |
 | `ejecutivo.nombre` | Lead |
@@ -64,7 +64,7 @@ El layout recibe campos **ya formateados** por el backend; el administrador no l
 | `condiciones.vigencia`, `condiciones.pago` | Configuración (Precios y beneficios) |
 | `cuerpo_html`, `asunto` | Plantilla ya renderizada y saneada |
 | `pagina` (`letter` o `A4`) | Configuración (por defecto Carta) |
-| `marca.nombre`, `marca.subtitulo`, `marca.firma_pie`; logo | Tema (`03` §3.13) |
+| `marca.nombre`, `marca.subtitulo`, `marca.firma_pie`; logo | Tema (`03` §3.6) |
 | `paquetes[]` (`clave`, `nombre`, `precio_fmt`, `beneficios[]`), `stand.precio_m2_fmt`, `moneda`, `qr_svg` | Paquetes activos y configuración (invitación comercial) |
 
 **Lista blanca de variables para los bloques editables**
@@ -72,7 +72,7 @@ El layout recibe campos **ya formateados** por el backend; el administrador no l
 | Grupo | Variables |
 |---|---|
 | Empresa | `empresa.razon_social`, `empresa.nit`, `empresa.rubro`, `empresa.ciudad`, `empresa.pais` |
-| Contacto | `contacto.nombre`, `contacto.cargo`, `contacto.correo`, `contacto.whatsapp` |
+| Contacto | `contacto.nombre`, `contacto.cargo`, `contacto.saludo`, `contacto.correo`, `contacto.whatsapp` |
 | Stand | `stand.codigo`, `stand.zona`, `stand.tipo`, `stand.area_m2`, `stand.precio_base`, `stand.precio_m2`, `stand.beneficios_estandar` |
 | Paquete | `paquete.nombre`, `paquete.precio`, `paquete.beneficios` |
 | Económico | `total.precio_stand`, `total.precio_paquete`, `total.precio_aplicado`, `total.descuento`, `total.final`, `moneda` |
@@ -100,13 +100,15 @@ El layout recibe campos **ya formateados** por el backend; el administrador no l
 | `texto_formato` | Texto con formato básico (párrafos, negrita, cursiva, listas) | Se eliminan etiquetas y atributos fuera de la lista permitida, incluido `<script>` |
 | `clausula` | Cláusula legal (solo contratos) con interruptor `locked` | Como `texto_formato` |
 
+**Aprobación.** Publicar una versión de plantilla (`03` §3.6) equivale a aprobarla: desde ese momento todos los ejecutivos la usan sin aprobación por documento. Las plantillas en borrador solo las ve el administrador.
+
 **Reglas de edición** (administrador y ejecutivo al generar un documento):
 
 1. Se puede editar cualquier bloque salvo los `locked`; editar uno bloqueado se rechaza con `block_locked` y un bloque inexistente con `block_unknown`.
 2. Las variables son fichas no editables; «Restaurar bloque» vuelve al texto de la plantilla.
 3. Se rechaza la sintaxis de plantilla (`{% %}`) y toda variable fuera de la lista blanca.
 4. Si el cuerpo no cabe en una hoja, el documento se rechaza con `document_overflow`.
-5. El texto de las cláusulas del contrato lo carga el administrador en la plantilla; un contrato con alguna cláusula vacía no se publica, no se genera y no se envía.
+5. El texto de las cláusulas del contrato lo carga el administrador en la plantilla; un contrato con alguna cláusula vacía no se publica ni se genera.
 
 ## 7. Reglas de renderizado
 

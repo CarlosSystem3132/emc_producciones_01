@@ -36,7 +36,8 @@ services:
         condition: service_healthy
 
   n8n:
-    # Versión fija de n8n Community (docs/08 §4). Ajustar al número validado antes de producción.
+    # n8n Community, versión validada. Requisito: n8n >= 2.49.7 (los workflows
+    # de n8n/workflows/ usan typeVersion de esta línea; en 1.x se importan mal).
     image: n8nio/n8n:2.49.7
     environment:
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-dev-only-n8n-key-cambiar}

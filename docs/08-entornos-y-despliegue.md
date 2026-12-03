@@ -2,7 +2,7 @@
 
 ## Plataforma Comercial EMC Expo El Alto 2027
 
-Versión 1.3 · 1 de diciembre de 2026 · Stack: `09`. Arquitectura: `02`. Workflows: `06` §4.
+Versión 1.4 · 3 de diciembre de 2026 · Stack: `09`. Arquitectura: `02`. Workflows: `06` §3.
 
 ---
 
@@ -19,13 +19,13 @@ Migraciones Alembic antes de levantar la API; compatibles hacia atrás.
 
 | Servicio | Plan | Límite relevante | Consecuencia |
 |---|---|---|---|
-| Render | Free, Docker, 512 MB, 0,1 CPU | Se duerme tras 15 min sin tráfico (~1 min en despertar); **bloquea el SMTP saliente (465 y 587)**; disco efímero | La API no envía correo; n8n llama con timeout de 90 s y 3 intentos; un PDF a la vez |
+| Render | Free, Docker, 512 MB, 0,1 CPU | Se duerme tras 15 min sin tráfico (~1 min en despertar); **bloquea el SMTP saliente (465 y 587)**; disco efímero | La API no envía correo; n8n llama con timeout de 90 s y 3 intentos; `tick` cada 5 min la mantiene despierta en la ventana; un PDF a la vez |
 | Neon | Free, 1 GB | 100 h de cómputo al mes; suspende la base tras 5 min de inactividad | Ventana operativa lunes–sábado 08:00–20:00; `/health` no toca la base |
-| Northflank | Sandbox | Always-on; 2 servicios, 1 base de datos y 2 cron jobs | n8n corre allí con su propia base; no se usan los cron jobs de Northflank |
+| Northflank | Sandbox | Always-on; 2 servicios, 1 base de datos y 2 cron jobs | n8n corre allí con su propia base (4 workflows); no se usan los cron jobs de Northflank |
 | Cloudflare R2 | Free, 10 GB | — | Comprobantes, contratos subidos y respaldos |
 | Hostinger | Premium | Buzón SMTP del dominio, 200 correos/hora | Tope diario y lotes por debajo de ese límite |
 | GitHub Actions | Free, 2.000 min/mes | — | CI y respaldo diario |
-| cron-job.org / UptimeRobot | Free | — | Mantiene despierta la API en la ventana operativa (`GET /health`) y vigila fuera de ella (`GET /health/automation`) |
+| cron-job.org / UptimeRobot | Free | — | Vigila fuera de la ventana operativa (`GET /health/automation`) |
 | Sentry | Free, 5.000 errores/mes | — | Errores de API y frontend |
 
 ## 3. Render (API)
@@ -41,7 +41,7 @@ Migraciones Alembic antes de levantar la API; compatibles hacia atrás.
 - Servicio con la imagen oficial `n8nio/n8n` (versión fija, Community Edition) y su base PostgreSQL del plan Sandbox.
 - URL pública HTTPS para los webhooks (`WEBHOOK_URL`); la API los llama con `X-Webhook-Secret`.
 - **Credenciales:** una credencial SMTP por cuenta de envío (Hostinger: `smtp.hostinger.com`, puerto 465, buzón del dominio), creada en n8n con el mismo nombre que `sender_accounts.n8n_credential`. Las contraseñas SMTP no existen en la API.
-- **Workflows:** se importan desde `n8n/workflows/` (JSON sin credenciales); `n8n/README.md` documenta la importación y la creación de credenciales.
+- **Workflows:** los 4 de `06` §3 se importan desde `n8n/workflows/` (JSON sin credenciales); `n8n/README.md` documenta la importación y la creación de credenciales.
 - **Zona horaria:** `America/La_Paz`. **Purga:** ejecuciones a los 7 días.
 - Verificación de salida a producción: un correo de prueba enviado por n8n con la credencial SMTP de Hostinger debe llegar (confirma que Northflank permite el puerto 465).
 
@@ -86,7 +86,7 @@ El navegador bloquea las cookies entre sitios distintos. En local, un proxy (Cad
 
 ## 8. Respaldos y monitoreo
 
-- GitHub Actions: `pg_dump` diario, cifrado, a R2; retención 14–30 días (`06` AF-17).
+- GitHub Actions: `pg_dump` diario, cifrado, a R2; retención 14–30 días (`06` AF-11).
 - Restauración probada antes del lanzamiento y luego mensual en una rama temporal de Neon.
 - Alertas al administrador (panel y correo) si n8n se detiene, la cola de envíos se atrasa, una cuenta de envío falla, se agota un proveedor de IA o el respaldo supera 26 horas.
 - Prueba de carga (k6 o Locust): 1 administrador, 4 ejecutivos, Presidencia y ~50 visitantes simultáneos, con foco en el bloqueo concurrente.

@@ -2,118 +2,109 @@
 
 ## Plataforma Comercial EMC Expo El Alto 2027
 
-Versión 1.3 · 1 de diciembre de 2026 · Modelo de datos, API y seguridad: `04`. Flujos y workflows: `06`. Entornos: `08`. Stack: `09`.
+Versión 1.4 · 3 de diciembre de 2026 · Datos y API: `04`. Flujos: `06`. Entornos: `08`.
 
 ---
 
 ## 1. Componentes
 
 ```
-[Sitio Astro público]──┐                              ┌──► Gemini / Groq / OpenRouter
- Hostinger (estático)  │                              │     (router de IA dentro de FastAPI)
-[Paneles Astro:        │  HTTPS + JWT   [API FastAPI]─┼──► PostgreSQL (Neon)  ← fuente de verdad
- Admin / Ejecutivo /   ├──────────────► Render (Docker)└──► Cloudflare R2 (archivos)
- Presidencia]          │                    ▲   │
- panel.dominio         │   /v1/internal/*   │   │ webhooks mínimos (solo ids)
-                       │   X-Internal-Key   │   ▼
-                       │               [n8n Community]──► SMTP Hostinger (correo de la empresa)
-                       │               Northflank Sandbox
-                       │               (programaciones, esperas, envíos)
-[cron-job.org] ── GET /health (evita que Render duerma la API, solo en la ventana operativa)
+[Sitio Astro público]──┐                          ┌──► Gemini / Groq / OpenRouter (solo chat)
+ Hostinger (estático)  │                          │
+[Paneles Astro]        │  HTTPS + JWT  [API FastAPI]─┼──► PostgreSQL (Neon)  ← fuente de verdad
+ panel.dominio         ├────────────► Render (Docker)└──► Cloudflare R2 (archivos)
+                       │                   ▲  │
+                       │  /v1/internal/*   │  │ webhook outbound-ready
+                       │  X-Internal-Key   │  ▼
+                       │              [n8n Community]──► SMTP Hostinger (correo de EMC)
+                       │              Northflank Sandbox
+[cron-job.org] ── GET /health/automation (fuera de la ventana operativa)
 [GitHub Actions] ── pg_dump cifrado diario → R2 · CI
 ```
 
 | Componente | Responsabilidad |
 |---|---|
-| Sitio público | Plano, formulario, chat flotante, botón de WhatsApp; solo `/v1/public` |
-| Paneles | App Astro con islas interactivas en `panel.dominio` (Hostinger) |
-| API FastAPI (Render) | **Toda la lógica de negocio**: reglas, autenticación, permisos, estados, precios, plantillas y PDF, router de IA. Única que escribe en la base de la aplicación |
-| n8n (Northflank) | **Orquesta, no decide.** Dispara programaciones, espera plazos, envía correo por SMTP y llama a `/v1/internal/*`. Sin reglas de negocio y sin conexión a la base de la aplicación. Usa su propia base (la base gratuita de Northflank) |
+| Sitio público | Plano, paquetes, formulario corto, chat, WhatsApp. Lee de `/v1/public`; **la página existente no se reconstruye** |
+| Paneles | App Astro con islas interactivas en `panel.dominio`, responsive |
+| API FastAPI (Render) | **Toda la lógica de negocio**; única que escribe en la base de la aplicación |
+| n8n (Northflank) | **Orquesta, no decide.** Programa ejecuciones y envía correo por SMTP. Sin reglas de negocio ni acceso a la base de la aplicación |
 | PostgreSQL (Neon) | Fuente de verdad y auditoría |
-| Cloudflare R2 | Comprobantes, contratos subidos y respaldos. Los PDF generados se regeneran desde `data_snapshot` y la versión de plantilla |
-| Hostinger | Dominio, sitio y paneles estáticos, buzón SMTP de la empresa |
+| Cloudflare R2 | Comprobantes, contratos subidos y respaldos |
+| Hostinger | Dominio, sitio y paneles estáticos, buzón SMTP de EMC |
 
-**Por qué n8n está en Northflank y no en Render:** el nivel gratuito de Render bloquea el tráfico saliente a los puertos SMTP (25, 465 y 587) y se duerme tras 15 minutos sin tráfico. Northflank Sandbox es always-on y permite que n8n envíe por SMTP y ejecute programaciones.
+**Por qué n8n en Northflank:** Render Free bloquea el SMTP saliente (465/587) y duerme la API tras 15 minutos. Northflank Sandbox es always-on y permite el envío. n8n existe en el proyecto solo para dos cosas: **enviar el correo** y **disparar tareas programadas**.
 
-### 1.1 Reparto de responsabilidades
+### 1.1 Reparto API / n8n
 
-| Tema | API FastAPI | n8n |
+| Tema | API | n8n |
 |---|---|---|
-| Estado de stand, precio, permisos, exclusión, tope diario | Decide y escribe | Nunca |
-| Cuándo ejecutar (cada minuto, minuto 20, vencimiento, diario) | — | Programaciones y nodos de espera |
+| Estados, precios, permisos, exclusión, topes | Decide | Nunca |
 | Qué enviar y a quién | Arma el mensaje y lo deja `en_cola` en `outbound_messages` | — |
-| Enviar el correo | No abre conexiones SMTP | Envía con el nodo de correo y la credencial SMTP |
-| Resultado del envío | Registra estado, reintentos y efectos (lead Contactado, documento Enviado) | Informa el resultado a la API |
-| Credenciales SMTP | No las guarda | Las guarda cifradas en su almacén de credenciales |
+| Enviar el correo | No abre SMTP | Envía con la credencial SMTP |
+| Resultado del envío | Registra estado, reintentos y efectos | Lo informa |
+| Cuándo ejecutar tareas | — | 3 programaciones (§1.2) |
+| Credenciales SMTP | No las guarda | Las guarda cifradas |
 
-### 1.2 Contrato entre n8n y la API
+### 1.2 n8n: 4 workflows
 
-1. **n8n → API:** HTTPS a `/v1/internal/*` con la cabecera `X-Internal-Key` (variable de entorno, comparación en tiempo constante; sin la clave responde 401). Cada llamada es idempotente. Catálogo de rutas: `04` §6.6.
-2. **API → n8n:** webhooks mínimos con solo identificadores y la cabecera `X-Webhook-Secret`: `hold-created`, `outbound-ready`, `prospecting-run`, `import-confirmed`. Reducen la espera; **no son la fuente de verdad**: si un webhook se pierde, la siguiente ejecución programada recoge el trabajo pendiente desde la base.
-3. **Sin colas ni workers propios:** la API no usa trabajadores, tareas diferidas ni colas dentro del proceso. La cola de envíos es la tabla `outbound_messages`; las esperas las lleva n8n (`06` §4).
-4. **Latido:** cada llamada interna registra una fila en `automation_runs`; la API la usa para detectar que n8n se detuvo.
+| Workflow | Disparador | Llamada |
+|---|---|---|
+| `dispatch_outbound` | Cada minuto en la ventana operativa y webhook `outbound-ready` | `outbound/claim` → envía → `outbound/{id}/result` |
+| `tick` | Cada 5 min en la ventana | `POST /v1/internal/tick` |
+| `daily` | Diario 08:00 | `POST /v1/internal/daily` |
+| `error_notify` | Error Trigger | `POST /v1/internal/alerts/system` |
+
+Contrato completo en `04` §6.6 y reglas en `06` §3. Autenticación: `X-Internal-Key` (n8n → API) y `X-Webhook-Secret` (API → n8n). Si un webhook se pierde, la siguiente ejecución programada recoge el trabajo desde la base. La API no usa workers, colas ni tareas en segundo plano.
 
 ### 1.3 Dominios y disponibilidad
 
-- `dominio` (sitio), `panel.dominio` y `api.dominio` comparten dominio raíz para la cookie httpOnly del refresh token. `api.dominio` es un dominio personalizado de Render; no se usa `onrender.com` para el panel. CORS estricto.
-- Plano: consulta cada 10–15 s con ETag; ante 409 se refresca y se avisa. `GET /v1/public/stands` se guarda en memoria de la API 5 segundos para no mantener despierta la base con cada visitante.
-- `/health` no consulta la base (permite que Neon se suspenda); `/ready` sí.
+- `dominio`, `panel.dominio` y `api.dominio` comparten dominio raíz (cookie httpOnly del refresh token). CORS estricto.
+- El plano consulta cada 10–15 s con ETag; `GET /v1/public/stands` se cachea 5 s en memoria.
+- `/health` no toca la base; `/ready` sí.
 
 ### 1.4 Estructura del repositorio
 
 ```
 emc-producciones/
-├── render.yaml                  # Blueprint de Render (raíz del repo)
+├── render.yaml
 ├── AGENTS.md
 ├── docs/
 ├── backend/
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   ├── alembic.ini
-│   ├── app/
-│   │   ├── main.py
-│   │   ├── core/                # config, security, db, logging
-│   │   └── modules/             # router → service → repository + esquemas Pydantic
-│   │       auth/ users/ stands/ packages/ companies/ leads/ reservations/ pricing/
-│   │       imports/ duplicates/ assignment/ templates/ documents/ campaigns/ outbound/
-│   │       chat/ faq/ agents/ llm_router/ prospecting/ notifications/ announcements/
-│   │       reports/ settings/ audit/ internal/     # internal/ = endpoints para n8n
-│   ├── migrations/              # Alembic
+│   ├── Dockerfile · requirements.txt · alembic.ini
+│   ├── app/  (main.py · core/ · modules/)
+│   │   modules/: auth users stands packages companies leads reservations pricing imports
+│   │             duplicates assignment templates documents outbound chat faq llm_router
+│   │             notifications reports settings audit internal
+│   ├── migrations/
 │   └── tests/
-├── n8n/
-│   ├── workflows/               # JSON de cada workflow (sin credenciales)
-│   └── README.md                # importar workflows y crear credenciales
-├── templates/                   # layouts EXPOINCO
+├── n8n/  (workflows/ · README.md)
+├── templates/
 ├── design/
-└── frontend/                    # Astro (sitio y paneles → Hostinger)
+└── frontend/  (Astro: sitio y paneles)
 ```
 
-`internal/` solo contiene routers delgados que llaman a los servicios existentes; no duplica lógica.
+Cada módulo: `router → service → repository` con esquemas Pydantic. `internal/` solo tiene routers delgados que llaman a los servicios existentes.
 
 ---
 
-## 2. Secuencia crítica: solicitud web con bloqueo
+## 2. Secuencia crítica: solicitud web
 
 ```
-Cliente → Sitio: elige stand(s) + paquete → formulario → Turnstile
+Cliente → Sitio: elige stand(s) y opción de compra → formulario flotante (5 campos) → Turnstile
 Sitio → API: POST /v1/public/requests (Idempotency-Key)
-API: valida esquema y límite de tasa
 API: transacción única
      1) busca o crea empresa (duplicados sin fusionar)
      2) crea contacto y lead (origen web)
-     3) asigna ejecutivo (equidad, con candado de transacción)
+     3) asigna ejecutivo (equidad, con candado)
      4) bloquea TODOS los stands en orden ascendente de id; si alguno falla → rollback → 409
-     5) registra stand_events, activities, notifications (panel)
-     6) crea la constancia (aprobada, con data_snapshot) y deja en outbound_messages
-        el correo de confirmación y el aviso al ejecutivo (en_cola, para ya)
+     5) registra stand_events, activities, notifications
+     6) crea la constancia y deja en outbound_messages el correo al cliente y el aviso al ejecutivo
 API → Cliente: 201 {codigo, expira_en, ejecutivo, enlace_constancia, enlace_whatsapp}
-API → n8n (tras confirmar, sin esperar respuesta): webhooks hold-created y outbound-ready
-n8n: dispatch_outbound reclama los mensajes; la API entrega el PDF de la constancia;
-     n8n envía los correos y reporta el resultado
-n8n: holds_timer espera al minuto 20 (alerta) y a la expiración (liberación y N1)
+API → n8n: webhook outbound-ready (sin esperar respuesta)
+n8n: reclama los mensajes, envía y reporta
 ```
 
-Si n8n no estaba disponible, la solicitud no se pierde: los mensajes quedan `en_cola` y salen en la primera ejecución programada posterior.
+Sin stands seleccionados (botón de WhatsApp o chat), los pasos 4 y 5 de stands se omiten y se devuelve solo el enlace `wa.me`. Si n8n no está disponible, los mensajes quedan `en_cola` y salen en la siguiente ejecución.
 
 ---
 
@@ -123,18 +114,18 @@ Si n8n no estaba disponible, la solicitud no se pierde: los mensajes quedan `en_
 UPDATE stands
    SET status = 'bloqueado_temporal',
        hold_expires_at = now() + make_interval(mins => :hold_minutes),
-       held_by_lead_id = :lead_id,
-       updated_at = now()
- WHERE id = :stand_id
-   AND enabled = true
+       held_by_lead_id = :lead_id, updated_at = now()
+ WHERE id = :stand_id AND enabled = true
    AND (status = 'disponible'
         OR (status = 'bloqueado_temporal' AND hold_expires_at <= now()))
 RETURNING id;
 ```
 
-- Cero filas afectadas → conflicto (409).
-- **Lectura:** un stand `bloqueado_temporal` con `hold_expires_at <= now()` se expone como `disponible`. La corrección nunca depende de n8n.
-- **Liberación persistida:** `holds_timer` espera hasta `hold_expires_at` y llama a `POST /v1/internal/holds/expire`; `holds_sweep` (red de seguridad) repite la comprobación en la ventana operativa. Ambos usan el mismo servicio de la API, que persiste la liberación, escribe `stand_events`, marca el lead y deja en cola el correo N1.
-- Al pasar a `reservado` se pone `hold_expires_at = NULL`; las esperas pendientes de n8n lo comprueban y terminan sin efecto.
-- **Toma de un bloqueo vencido:** en la misma transacción y antes del `UPDATE` se lee la fila con `SELECT ... FOR UPDATE`; si estaba `bloqueado_temporal` vencido, se escribe el `stand_events` de expiración (motivo `expiracion`, lead anterior) y se deja en cola N1 para ese lead con la clave de idempotencia `N1:{lead}:{stand}` (la misma de la liberación persistida).
-- **Orden de bloqueo múltiple:** siempre en orden ascendente de `id`, para evitar interbloqueos.
+- Cero filas → conflicto (409).
+- **Lectura:** un bloqueo vencido se expone como `disponible`; la corrección nunca depende de n8n.
+- **Liberación persistida:** `tick` llama al servicio de liberación de la API, que escribe `stand_events`, marca el lead y encola el correo N1.
+- Al pasar a `reservado`, `hold_expires_at = NULL`.
+- **Toma de un bloqueo vencido:** antes del `UPDATE` se lee la fila con `SELECT ... FOR UPDATE`; si estaba vencida, se escribe el evento de expiración y se encola N1 para el titular anterior con clave `N1:{lead}:{stand}`.
+- Varios stands: siempre en orden ascendente de `id` (evita interbloqueos).
+
+**Estado público:** el sitio muestra 3 estados. `bloqueado_temporal` y `reservado` se publican como **Reservado**; el plano público nunca expone temporizadores ni datos de clientes.

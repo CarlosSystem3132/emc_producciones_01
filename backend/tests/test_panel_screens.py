@@ -159,9 +159,6 @@ async def test_presidencia_dashboard_y_ranking(client):
     assert resp.status_code == 200
     assert all("abiertas" in e and "ventas" in e for e in resp.json())
 
-    resp = await client.get("/v1/presidencia/announcements", headers={"Authorization": f"Bearer {token}"})
-    assert resp.status_code == 200
-
 
 async def test_presidencia_es_solo_lectura(client):
     """Ningún endpoint de presidencia cambia estados: todos son GET."""

@@ -172,7 +172,7 @@ async def test_solicitud_web_completa(client):
         document = (await session.execute(
             select(Document).where(Document.lead_id == lead.id, Document.kind == "constancia")
         )).scalars().one()
-        assert document.status == "aprobado"
+        assert document.status == "generado"
         assert document.data_snapshot["stands"]
 
         mensajes = (await session.execute(

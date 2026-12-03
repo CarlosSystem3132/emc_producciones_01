@@ -147,7 +147,7 @@ async def hold_stands(
     ids = sorted(set(stand_ids))
     if not ids:
         raise validation_error({"stands": "Debe elegir al menos un stand."})
-    max_stands = int(await get_setting(session, "hold.max_stands", 4))
+    max_stands = int(await get_setting(session, "hold.max_stands", 3))
     if len(ids) > max_stands:
         raise validation_error({
             "stands": f"Máximo {max_stands} stands por solicitud."

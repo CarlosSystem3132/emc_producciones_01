@@ -17,8 +17,6 @@ from app.models.commercial import (
     SuppressionList,
 )
 from app.models.communication import (
-    Announcement,
-    AnnouncementRead,
     ChatMessage,
     Conversation,
     FaqItem,
@@ -39,8 +37,6 @@ from app.models.inventory import Package, Stand, StandEvent, Zone
 
 __all__ = [
     "Activity",
-    "Announcement",
-    "AnnouncementRead",
     "AssignmentHistory",
     "AuditLog",
     "AutomationRun",

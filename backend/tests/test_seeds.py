@@ -86,14 +86,14 @@ async def test_distribucion_de_stands():
 
 
 async def test_paquetes_regla_de_precio():
-    """docs/04 §1.8: el paquete incluye sus stands (stands_count) y reemplaza su precio."""
+    """docs/04 §1.8: cada paquete es individual e incluye y reemplaza el precio del stand."""
     async with session_scope() as session:
         result = await session.execute(select(Package).order_by(Package.sort_order))
         packages = result.scalars().all()
-    assert [(p.name, p.stands_count, p.price) for p in packages] == [
-        ("Oro", 1, Decimal("2500.00")),
-        ("Platino", 2, Decimal("4500.00")),
-        ("Diamante", 4, Decimal("7500.00")),
+    assert [(p.name, p.price) for p in packages] == [
+        ("Oro", Decimal("2500.00")),
+        ("Platino", Decimal("4500.00")),
+        ("Diamante", Decimal("7500.00")),
     ]
     assert all(p.applies_to == "ambos" and p.active for p in packages)
     assert all(isinstance(p.benefits, list) and p.benefits for p in packages)

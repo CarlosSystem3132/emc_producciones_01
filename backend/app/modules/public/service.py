@@ -121,7 +121,6 @@ async def public_packages(session: AsyncSession) -> list[dict[str, Any]]:
             "name": p.name,
             "price": float(p.price),
             "moneda": p.currency,
-            "stands_count": p.stands_count,
             "aplica_a": p.applies_to,
             "beneficios": list(p.benefits or []),
         }
@@ -484,7 +483,6 @@ async def create_web_request(
             lead_id=lead.id,
             stand_id=stand.id,
             package_id=linea.package_id,
-            package_group_id=linea.package_group_id,
             price_snapshot=linea.price_snapshot,
             discount_pct=linea.discount_pct,
             discount_reason=linea.discount_reason,

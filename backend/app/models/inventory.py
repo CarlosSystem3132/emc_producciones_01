@@ -70,7 +70,6 @@ class Package(TimestampsMixin, Base):
     __tablename__ = "packages"
     __table_args__ = (
         CheckConstraint("applies_to IN ('interior','exterior','ambos')", name="ck_packages_applies_to"),
-        CheckConstraint("stands_count >= 1", name="ck_packages_stands_count"),
     )
 
     name: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
@@ -80,7 +79,6 @@ class Package(TimestampsMixin, Base):
     applies_to: Mapped[str] = mapped_column(String(20), nullable=False, server_default="ambos")
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    stands_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
 
 
 class StandEvent(UUIDPkMixin, Base):

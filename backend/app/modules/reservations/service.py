@@ -364,7 +364,6 @@ async def direct_sale(
             lead_id=lead.id,
             stand_id=stand.id,
             package_id=linea.package_id,
-            package_group_id=linea.package_group_id,
             price_snapshot=linea.price_snapshot,
             discount_pct=linea.discount_pct,
             discount_reason=linea.discount_reason,

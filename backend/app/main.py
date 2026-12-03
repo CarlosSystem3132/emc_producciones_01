@@ -26,8 +26,6 @@ from app.core.errors import (
     unhandled_error_handler,
 )
 from app.core.logging import configure_logging
-from app.modules.announcements.router import admin_router as announcements_admin_router
-from app.modules.announcements.router import exec_router as announcements_exec_router
 from app.modules.assignment.router import router as assignment_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
@@ -39,7 +37,6 @@ from app.modules.dashboard.router import exec_router as reports_exec_router
 from app.modules.dashboard.router import presidencia_router as presidencia_router
 from app.modules.documents.router import admin_router as documents_admin_router
 from app.modules.documents.router import exec_router as documents_exec_router
-from app.modules.documents.router import shared_router as documents_shared_router
 from app.modules.duplicates.router import router as duplicates_router
 from app.modules.executive.router import router as executive_router
 from app.modules.faq.router import router as faq_router
@@ -129,7 +126,6 @@ def create_app() -> FastAPI:
     app.include_router(duplicates_router)
     app.include_router(documents_admin_router)
     app.include_router(documents_exec_router)
-    app.include_router(documents_shared_router)
     app.include_router(templates_admin_router)
     app.include_router(templates_exec_router)
     app.include_router(templates_theme_router)
@@ -139,8 +135,6 @@ def create_app() -> FastAPI:
     # Rutas de la Fase 2 (flujo público y panel del ejecutivo, docs/04 §6.1 y §6.4).
     app.include_router(public_router)
     app.include_router(faq_router)
-    app.include_router(announcements_admin_router)
-    app.include_router(announcements_exec_router)
     app.include_router(notifications_router)
     app.include_router(executive_router)
     app.include_router(dashboard_admin_router)

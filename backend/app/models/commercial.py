@@ -152,7 +152,6 @@ class LeadItem(TimestampsMixin, Base):
     )
     stand_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("stands.id"), nullable=False)
     package_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("packages.id", ondelete="SET NULL"))
-    package_group_id: Mapped[uuid.UUID | None] = mapped_column()
     price_snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default="{}")
     discount_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, server_default="0")
     discount_reason: Mapped[str] = mapped_column(Text, nullable=False, server_default="")

@@ -14,7 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_session
 from app.core.deps import require_roles
 from app.models.identity import User
-from app.modules.announcements.service import active_for
 from app.modules.dashboard import service as dashboard_service
 
 admin_router = APIRouter(prefix="/v1/admin", tags=["dashboard"])
@@ -60,12 +59,3 @@ async def presidencia_executives(
 ) -> list[dict[str, Any]]:
     """Oportunidades, actividad, ventas y progreso por ejecutivo (docs/03 §5)."""
     return await dashboard_service.load_by_executive(session)
-
-
-@presidencia_router.get("/announcements")
-async def presidencia_announcements(
-    session: AsyncSession = Depends(get_session),
-    user: User = Depends(require_roles("presidencia")),
-) -> list[dict[str, Any]]:
-    """Comunicados vigentes (solo lectura)."""
-    return await active_for(session, user)

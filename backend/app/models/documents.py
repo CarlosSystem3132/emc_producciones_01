@@ -84,14 +84,14 @@ class TemplateVersion(TimestampsMixin, Base):
 
 
 class Document(TimestampsMixin, Base):
-    """Documento generado (la constancia de solicitud es automática, AF-01)."""
+    """Documento generado desde una plantilla publicada (sin aprobación por documento)."""
 
     __tablename__ = "documents"
     __table_args__ = (
         Index("ix_documents_lead_status", "lead_id", "status"),
         CheckConstraint(KIND_CHECK, name="ck_documents_kind"),
         CheckConstraint(
-            "status IN ('borrador','en_revision','aprobado','enviado','anulado')",
+            "status IN ('generado','enviado','anulado')",
             name="ck_documents_status",
         ),
         CheckConstraint(
@@ -112,7 +112,7 @@ class Document(TimestampsMixin, Base):
     )
     data_snapshot: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default="{}")
     edited_blocks: Mapped[dict | None] = mapped_column(JSONB)
-    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="borrador")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="generado")
     file_key: Mapped[str | None] = mapped_column(String(255))
     created_by_kind: Mapped[str] = mapped_column(
         String(20), nullable=False, server_default="sistema"
@@ -120,10 +120,6 @@ class Document(TimestampsMixin, Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )
-    approved_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL")
-    )
-    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     code: Mapped[str] = mapped_column(String(30), unique=True, nullable=False)
     valid_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

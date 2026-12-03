@@ -15,7 +15,6 @@ class PackageIn(BaseModel):
     applies_to: str = "ambos"
     active: bool = True
     sort_order: int = 0
-    stands_count: int = Field(default=1, ge=1)
 
 
 class PackagePatch(BaseModel):
@@ -26,7 +25,6 @@ class PackagePatch(BaseModel):
     applies_to: str | None = None
     active: bool | None = None
     sort_order: int | None = None
-    stands_count: int | None = Field(default=None, ge=1)
 
 
 class PackageOut(BaseModel):
@@ -38,6 +36,5 @@ class PackageOut(BaseModel):
     applies_to: str
     active: bool
     sort_order: int
-    stands_count: int
 
     model_config = {"from_attributes": True}

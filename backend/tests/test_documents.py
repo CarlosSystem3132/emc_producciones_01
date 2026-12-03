@@ -4,7 +4,7 @@ Criterios de `docs/06`: bloques bloqueados (`block_locked`), bloques
 inexistentes (`block_unknown`), saneamiento de HTML, rechazo de sintaxis de
 plantilla y variables fuera de la lista blanca, origen sin oportunidad (sin
 crear lead ni bloquear stands), cláusulas vacías en contratos, marca de agua
-BORRADOR y ciclo de estados (Borrador → En revisión → Aprobado → Enviado).
+generado (sin aprobación por documento) y ciclo de estados (Generado → Enviado → Anulado).
 
 Cada prueba crea sus propias plantillas para no interferir con las demás (la
 base se vacía una vez por sesión, no por prueba).
@@ -198,13 +198,13 @@ async def test_documento_sin_oportunidad_no_crea_lead_ni_bloquea(client):
         assert fresh.hold_expires_at is None
 
 
-async def test_stands_maximo_cuatro(client):
+async def test_stands_maximo_tres(client):
     token = await _admin_token(client)
     template_id = await _new_template(client, token, "propuesta", PROPUESTA_BODY)
     company_id = await _company(client, token)
     resp = await client.get("/v1/admin/stands", headers={"Authorization": f"Bearer {token}"})
     items = resp.json()["items"] if isinstance(resp.json(), dict) else resp.json()
-    ids = [s["id"] for s in items if s["status"] == "disponible"][:5]
+    ids = [s["id"] for s in items if s["status"] == "disponible"][:4]  # 4 > máximo (3)
     resp = await client.post(
         "/v1/admin/documents",
         json={"template_id": template_id, "company_id": company_id,
@@ -214,7 +214,7 @@ async def test_stands_maximo_cuatro(client):
     assert resp.status_code == 422
 
 
-# --- Ciclo de estados (AF-07 pasos 6–8) -------------------------------------
+# --- Ciclo de estados: generado | enviado | anulado (docs/04 §1.4) -----------
 
 
 async def test_ciclo_de_estados_documento(client):
@@ -225,27 +225,34 @@ async def test_ciclo_de_estados_documento(client):
     headers = {"Authorization": f"Bearer {token}"}
     document = await _create_doc(client, token, template_id, company_id,
                                  [{"stand_id": stand_id}])
-    # Creado por el administrador: queda Aprobado al confirmar (sin contrato).
-    assert document["status"] == "aprobado"
+    # Creado desde una plantilla publicada: nace generado (sin aprobación).
+    assert document["status"] == "generado"
     resp = await client.get(f"/v1/admin/documents/{document['id']}/download", headers=headers)
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "application/pdf"
 
-    # Editar un documento Aprobado lo devuelve a Borrador.
+    # Editar un documento generado lo mantiene generado.
     resp = await client.patch(
         f"/v1/admin/documents/{document['id']}",
         json={"edits": {"portada": "Portada editada"}}, headers=headers,
     )
     assert resp.status_code == 200, resp.text
-    assert resp.json()["status"] == "borrador"
+    assert resp.json()["status"] == "generado"
 
-    # Enviar exige Aprobado.
+    # Enviar un documento generado lo encola por correo (AF-05).
     resp = await client.post(
         f"/v1/admin/documents/{document['id']}/send",
         json={"to_address": "cliente@ejemplo.com"}, headers=headers,
     )
-    assert resp.status_code == 409
-    assert resp.json()["code"] == "document_not_approved"
+    assert resp.status_code == 200, resp.text
+
+    # Anular → anulado.
+    resp = await client.post(
+        f"/v1/admin/documents/{document['id']}/void",
+        json={"reason": "prueba"}, headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status"] == "anulado"
 
 
 async def test_ejecutivo_solo_opera_su_cartera(client):
@@ -261,44 +268,6 @@ async def test_ejecutivo_solo_opera_su_cartera(client):
         headers={"Authorization": f"Bearer {exec_token}"},
     )
     assert resp.status_code == 403  # fuera de cartera (docs/03 §3.14.1)
-
-
-async def test_contrato_nunca_enviable_sin_aprobacion(client):
-    token = await _admin_token(client)
-    template_id = await _new_template(client, token, "contrato", CONTRATO_BODY)
-    company_id = await _company(client, token)
-    stand_id = await _stand_id(client, token)
-    headers = {"Authorization": f"Bearer {token}"}
-    document = await _create_doc(client, token, template_id, company_id,
-                                 [{"stand_id": stand_id}])
-    assert document["status"] == "borrador"
-    resp = await client.post(
-        f"/v1/admin/documents/{document['id']}/send",
-        json={"to_address": "cliente@ejemplo.com"}, headers=headers,
-    )
-    assert resp.status_code == 409
-    # Tras la aprobación humana, sí.
-    resp = await client.post(
-        f"/v1/admin/documents/{document['id']}/approve", headers=headers
-    )
-    assert resp.status_code == 200, resp.text
-    assert resp.json()["status"] == "aprobado"
-
-
-async def test_marca_de_agua_borrador_en_contrato(client):
-    import fitz  # PyMuPDF (herramienta de render del repositorio)
-
-    token = await _admin_token(client)
-    template_id = await _new_template(client, token, "contrato", CONTRATO_BODY)
-    company_id = await _company(client, token)
-    stand_id = await _stand_id(client, token)
-    headers = {"Authorization": f"Bearer {token}"}
-    document = await _create_doc(client, token, template_id, company_id,
-                                 [{"stand_id": stand_id}])
-    resp = await client.get(f"/v1/admin/documents/{document['id']}/download", headers=headers)
-    assert resp.status_code == 200
-    pdf = fitz.open(stream=resp.content, filetype="pdf")
-    assert "BORRADOR" in pdf[0].get_text()
 
 
 # --- Invitación comercial (§6.7) --------------------------------------------

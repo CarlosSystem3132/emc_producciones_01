@@ -15,7 +15,6 @@ from app.core.deps import require_roles
 from app.models.commercial import Activity, Lead, Reservation
 from app.models.communication import Notification
 from app.models.identity import User
-from app.modules.announcements.service import active_for
 from app.modules.assignment.service import OPEN_STAGES
 
 router = APIRouter(prefix="/v1/exec", tags=["inicio"])
@@ -163,5 +162,4 @@ async def home(
             "bloqueos_por_expirar": int(por_expirar),
             "notificaciones_sin_leer": int(sin_leer),
         },
-        "comunicados": await active_for(session, user),
     }

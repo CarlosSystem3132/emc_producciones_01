@@ -1,15 +1,14 @@
-"""Documentos (docs/04 §1.4, AF-07 y AF-08): la constancia automática (Fase
-2) y el asistente «Nuevo documento» de la Fase 3.
+"""Documentos (docs/04 §1.4): la constancia automática y el asistente «Nuevo
+documento».
 
-La constancia se crea **Aprobada** con su `data_snapshot` (AF-01 paso 9); el
-PDF se genera bajo demanda desde el snapshot + la versión de plantilla y el
-layout EXPOINCO (`documents/render.py`). El enlace de descarga va firmado con
-vencimiento (`signing_secret`).
+La constancia se crea **generada** con su `data_snapshot`; el PDF se genera bajo
+demanda desde el snapshot + la versión de plantilla y el layout EXPOINCO
+(`documents/render.py`). El enlace de descarga va firmado con vencimiento
+(`signing_secret`).
 
-Fase 3 (AF-07): documentos de cualquier tipo con bloques editados
-(`edited_blocks`), reglas de `docs/07` §6 y estados
-`borrador|en_revision|aprobado|enviado|anulado`. Los contratos nunca se
-aprueban ni se envían sin acción humana.
+Los documentos nacen **generados** desde una plantilla publicada (sin aprobación
+por documento); estados `generado|enviado|anulado`. El envío es por correo vía
+n8n (AF-05).
 """
 
 import hashlib
@@ -186,9 +185,8 @@ async def create_constancia(
         company_id=company.id,
         template_version_id=version.id,
         data_snapshot=snapshot,
-        status="aprobado",
+        status="generado",
         created_by_kind="sistema",
-        approved_at=issued_at,
         code=code,
         valid_until=valid_until,
     )
@@ -321,9 +319,7 @@ def verify_document_token(token: str) -> uuid.UUID:
     return document_id
 
 
-# --- Fase 3: asistente «Nuevo documento» (AF-07) y envío (AF-08) -----------
-
-SHARE_URL_TTL_SECONDS = 7 * 24 * 3600  # enlace firmado de WhatsApp (AF-08)
+# --- Fase 3: asistente «Nuevo documento» y envío -----------
 
 KIND_LAYOUT = {
     "constancia": "membrete",
@@ -338,11 +334,6 @@ KIND_PREFIX = {
     "invitacion_comercial": "INV",
 }
 WIZARD_KINDS = set(KIND_LAYOUT)
-# `documents.approval` (Configuración): cuáles tipos exigen revisión humana.
-DEFAULT_APPROVAL = {
-    "constancia": "no", "propuesta": "si",
-    "invitacion_comercial": "no", "contrato": "siempre",
-}
 
 
 def load_invitacion_blocks() -> list[dict[str, Any]]:
@@ -581,8 +572,7 @@ async def create_document(
 
     - Aplica y valida los bloques editados (`docs/07` §6).
     - Un contrato con cláusulas vacías se rechaza.
-    - Estado inicial según `documents.approval`; lo creado por el administrador
-      queda **Aprobado** al confirmar (el contrato siempre en Borrador).
+    - Estado inicial **generado** desde una plantilla publicada (sin aprobación).
     """
     from app.core.audit import write_audit
     from app.core.errors import validation_error
@@ -615,16 +605,6 @@ async def create_document(
     if contact is not None:
         snapshot["contacto_id"] = str(contact.id)
 
-    approval_mode = (await get_setting(session, "documents.approval", DEFAULT_APPROVAL)) or {}
-    mode = str(approval_mode.get(template.kind, DEFAULT_APPROVAL.get(template.kind, "si")))
-    is_admin = user.role == "admin"
-    # AF-07 paso 6: el contrato siempre nace en Borrador; lo demás nace
-    # Aprobado salvo que el tipo exija revisión y lo cree un ejecutivo.
-    if template.kind == "contrato" or (not is_admin and mode in ("si", "siempre")):
-        status = "borrador"
-    else:
-        status = "aprobado"
-
     document = Document(
         kind=template.kind,
         lead_id=lead.id if lead else None,
@@ -632,10 +612,9 @@ async def create_document(
         template_version_id=version.id,
         data_snapshot=snapshot,
         edited_blocks=edits or {},
-        status=status,
+        status="generado",
         created_by_kind="agente" if by_agent else "usuario",
         created_by=user.id,
-        approved_at=issued_at if status == "aprobado" else None,
         code=code,
         valid_until=valid_until,
     )
@@ -706,12 +685,12 @@ async def load_wizard_targets(
 async def resolve_items(
     session: AsyncSession, *, user: User, items_data: list[dict[str, Any]]
 ) -> tuple[list[Any], Any]:
-    """Stands del asistente con su opción de compra (AF-07 paso 3).
+    """Stands del asistente con su opción de compra (AF-05 paso 3).
 
-    Reglas (docs/03 §3.14.1): stands disponibles y habilitados, máximo 4, sin
-    bloquearlos ni reservarlos; precio con `docs/04` §1.8; el descuento del
-    ejecutivo respeta `discount.exec_max_pct` (sobre el tope se gestiona con
-    el administrador).
+    Reglas (docs/03 §3.7.1): stands disponibles y habilitados, máximo
+    `hold.max_stands` (3), sin bloquearlos ni reservarlos; precio con
+    `docs/04` §1.8; el descuento del ejecutivo respeta `discount.exec_max_pct`
+    (sobre el tope solo lo aplica el administrador).
     """
     from decimal import Decimal as D
 
@@ -721,8 +700,9 @@ async def resolve_items(
 
     if not items_data:
         raise validation_error({"items": "Elige al menos un stand."})
-    if len(items_data) > 4:
-        raise validation_error({"items": "Máximo 4 stands por documento."})
+    max_stands = int(await get_setting(session, "hold.max_stands", 3))
+    if len(items_data) > max_stands:
+        raise validation_error({"items": f"Máximo {max_stands} stands por documento."})
     max_discount = D(str(await get_setting(session, "discount.exec_max_pct", 0) or 0))
     currency = await get_setting(session, "pricing.currency", "USD")
     typed: list[SolicitudItem] = []
@@ -759,7 +739,7 @@ async def resolve_items(
 async def edit_document(
     session: AsyncSession, document: Document, edits: dict[str, str], *, by_user: uuid.UUID | None
 ) -> Document:
-    """Edita bloques; un documento En revisión o Aprobado vuelve a Borrador."""
+    """Edita bloques de un documento generado (sin aprobación por documento)."""
     from app.core.audit import write_audit
     from app.core.errors import conflict
     from app.modules.documents.blocks import apply_edits, check_contract_clauses, validate_body
@@ -774,10 +754,6 @@ async def edit_document(
     snapshot["edited_body"] = body
     document.data_snapshot = snapshot
     document.edited_blocks = edits
-    if document.status in ("en_revision", "aprobado"):
-        document.status = "borrador"
-        document.approved_at = None
-        document.approved_by = None
     await write_audit(
         session, action="documento_editado", entity="documents", entity_id=document.code,
         actor_user_id=by_user, diff={"status": document.status},
@@ -786,73 +762,7 @@ async def edit_document(
     return document
 
 
-async def submit_document(
-    session: AsyncSession, document: Document, *, by_user: uuid.UUID
-) -> Document:
-    """«Enviar a revisión»: En revisión + `approvals` pendiente + aviso (AF-07 paso 7)."""
-    from app.core.audit import write_audit
-    from app.core.errors import conflict
-    from app.models.automation import Approval
-    from app.modules.notifications.service import notify_admins
 
-    if document.status != "borrador":
-        raise conflict("document_state", "Solo un documento en Borrador se envía a revisión.")
-    document.status = "en_revision"
-    session.add(Approval(
-        entity_type="documents", entity_id=document.code,
-        requested_by_kind="usuario", status="pendiente",
-    ))
-    await write_audit(
-        session, action="documento_en_revision", entity="documents", entity_id=document.code,
-        actor_user_id=by_user, diff={"status": document.status},
-    )
-    await notify_admins(
-        session, kind="documento_en_revision",
-        payload={"document": document.code},
-        dedup_key=f"documento_en_revision:{document.code}",
-    )
-    await session.flush()
-    return document
-
-
-async def decide_document(
-    session: AsyncSession,
-    document: Document,
-    *,
-    approve: bool,
-    by_user: uuid.UUID,
-    comment: str = "",
-) -> Document:
-    """Aprueba (→ Aprobado) o rechaza con comentario (→ Borrador)."""
-    from datetime import datetime as dt
-
-    from sqlalchemy import update
-
-    from app.core.audit import write_audit
-    from app.core.errors import conflict
-    from app.models.automation import Approval
-
-    if document.status not in ("en_revision", "borrador"):
-        raise conflict("document_state", "Solo se revisan documentos en Borrador o En revisión.")
-    if document.kind == "contrato" and not approve:
-        pass
-    document.status = "aprobado" if approve else "borrador"
-    document.approved_by = by_user if approve else None
-    document.approved_at = dt.now(tz=None).astimezone() if approve else None
-    await session.execute(
-        update(Approval)
-        .where(Approval.entity_type == "documents", Approval.entity_id == document.code,
-               Approval.status == "pendiente")
-        .values(status="aprobado" if approve else "rechazado", decided_by=by_user,
-                decided_at=dt.now(tz=None).astimezone(), notes=comment)
-    )
-    await write_audit(
-        session, action="documento_aprobado" if approve else "documento_rechazado",
-        entity="documents", entity_id=document.code, actor_user_id=by_user,
-        diff={"status": document.status, "comment": comment},
-    )
-    await session.flush()
-    return document
 
 
 async def void_document(
@@ -897,9 +807,9 @@ async def send_document_email(
     sender_account_id: uuid.UUID | None,
     by_user: User,
 ) -> Any:
-    """Encola el envío del documento por correo (AF-08).
+    """Encola el envío del documento por correo (AF-05).
 
-    Solo documentos **Aprobados**; la exclusión y `do_not_contact` los vuelve a
+    Solo documentos **generados**; la exclusión y `do_not_contact` los vuelve a
     comprobar el despacho. `Reply-To` del ejecutivo; el PDF viaja como adjunto
     descargado por n8n con `claim_token`.
     """
@@ -907,8 +817,8 @@ async def send_document_email(
     from app.core.errors import conflict
     from app.modules.outbound.service import queue_message
 
-    if document.status != "aprobado":
-        raise conflict("document_not_approved", "Solo se envían documentos Aprobados.")
+    if document.status != "generado":
+        raise conflict("document_state", "Solo se envían documentos generados.")
     version = await get_template_version_or_404(session, document.template_version_id)
     snapshot = dict(document.data_snapshot or {})
     blocks = snapshot.get("edited_body") or list(version.body or [])
@@ -935,11 +845,6 @@ async def send_document_email(
     )
     await session.flush()
     return message
-
-
-def sign_share_token(document_id: uuid.UUID) -> str:
-    """Enlace firmado de 7 días para compartir por WhatsApp (AF-08)."""
-    return sign_document_token(document_id, ttl_seconds=SHARE_URL_TTL_SECONDS)
 
 
 # --- Render genérico (Fase 3) ----------------------------------------------
@@ -1025,10 +930,7 @@ async def render_wizard_pdf(
     body: list[dict[str, Any]] | None = None,
     snapshot: dict[str, Any] | None = None,
 ) -> bytes:
-    """PDF del documento del asistente (una hoja, EXPOINCO).
-
-    Los contratos no aprobados salen con marca de agua BORRADOR (§3.14).
-    """
+    """PDF del documento del asistente (una hoja, EXPOINCO)."""
     from app.modules.documents.render import render_document
 
     version = await get_template_version_or_404(session, document.template_version_id)
@@ -1050,8 +952,7 @@ async def render_wizard_pdf(
         context["cuerpo_html"] = render_body_html(blocks, snap)
         template_name = "membrete.html.j2"
 
-    watermark = "BORRADOR" if document.kind == "contrato" and document.status != "aprobado" else None
-    return render_document(template_name, context, page, watermark=watermark)
+    return render_document(template_name, context, page)
 
 
 async def preview_template_pdf(

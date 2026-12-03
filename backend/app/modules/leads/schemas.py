@@ -12,7 +12,6 @@ class LeadItemOut(BaseModel):
     id: uuid.UUID
     stand_id: uuid.UUID
     package_id: uuid.UUID | None = None
-    package_group_id: uuid.UUID | None = None
     price_snapshot: dict[str, Any] = Field(default_factory=dict)
     discount_pct: Decimal
     discount_reason: str

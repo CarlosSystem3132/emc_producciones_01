@@ -77,7 +77,7 @@ RUBROS: list[str] = [
 
 PACKAGES: list[dict[str, Any]] = [
     {
-        "name": "Oro", "price": "2500", "stands_count": 1, "sort_order": 1,
+        "name": "Oro", "price": "2500", "sort_order": 1,
         "desc": "Para empresas que buscan una presencia destacada en pabellón.",
         "benefits": [
             "Stand de 9 m² en ubicación preferencial",
@@ -87,10 +87,10 @@ PACKAGES: list[dict[str, Any]] = [
         ],
     },
     {
-        "name": "Platino", "price": "4500", "stands_count": 2, "sort_order": 2,
+        "name": "Platino", "price": "4500", "sort_order": 2,
         "desc": "Máxima visibilidad y ubicación estratégica en accesos principales.",
         "benefits": [
-            "Stand de 18 m² en esquina o acceso norte",
+            "Stand de 9 m² en esquina o acceso norte",
             "Logo destacado en pórtico principal",
             "Entrevista y cobertura en medios aliados",
             "6 credenciales + pases VIP para clientes",
@@ -98,10 +98,10 @@ PACKAGES: list[dict[str, Any]] = [
         ],
     },
     {
-        "name": "Diamante", "price": "7500", "stands_count": 4, "sort_order": 3,
+        "name": "Diamante", "price": "7500", "sort_order": 3,
         "desc": "Copatrocinio oficial con presencia en todas las plataformas y sedes.",
         "benefits": [
-            "Isla central de 36 m² con diseño libre",
+            "Stand de 9 m² con diseño libre",
             "Presencia en medios nacionales e internacionales",
             "Participación en la Rueda de Negocios VIP",
             "10 credenciales + pases ilimitados",
@@ -127,7 +127,7 @@ SETTINGS_SEED: dict[str, Any] = {
     },
     "org.legal_fields": [],
     "hold.minutes": 30,
-    "hold.max_stands": 4,
+    "hold.max_stands": 3,
     "alerts.reserved_inactive_days": 7,
     "alerts.new_lead_hours": 4,
     "business.hours": {"dias": "lun-sab", "inicio": "08:00", "fin": "20:00"},
@@ -172,9 +172,9 @@ FAQ_SEED: list[dict[str, Any]] = [
     {
         "question": "¿Cuáles son los paquetes y sus precios?",
         "answer": (
-            "Tenemos tres paquetes: Oro a $us 2.500 (1 stand de 9 m²), Platino a "
-            "$us 4.500 (2 stands) y Diamante a $us 7.500 (4 stands). Cada paquete "
-            "incluye sus stands y beneficios de visibilidad."
+            "Tenemos tres paquetes: Oro a $us 2.500, Platino a $us 4.500 y Diamante a "
+            "$us 7.500. Cada paquete es individual (aplica a un stand) e incluye el stand "
+            "y beneficios de visibilidad adicionales; su precio reemplaza el del stand."
         ),
         "keywords": ["paquete", "precio", "precios", "oro", "platino", "diamante", "costo", "cuánto"],
     },
@@ -202,8 +202,8 @@ FAQ_SEED: list[dict[str, Any]] = [
     },
     {
         "question": "¿Puedo elegir más de un stand?",
-        "answer": "Sí, puedes solicitar hasta 4 stands en una misma solicitud; el paquete Diamante incluye 4 stands.",
-        "keywords": ["varios", "más de un", "cuatro", "4 stands", "cantidad"],
+        "answer": "Sí, puedes solicitar hasta 3 stands en una misma solicitud; cada paquete (Oro, Platino o Diamante) es individual y aplica a un stand.",
+        "keywords": ["varios", "más de un", "tres", "3 stands", "cantidad"],
     },
     {
         "question": "¿Cómo hablo con un ejecutivo?",
@@ -365,7 +365,6 @@ async def seed_packages(session: AsyncSession) -> int:
                 "applies_to": "ambos",
                 "active": True,
                 "sort_order": pkg["sort_order"],
-                "stands_count": pkg["stands_count"],
             },
         )
     return len(PACKAGES)

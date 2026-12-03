@@ -1,10 +1,10 @@
-"""Routers de documentos: asistente «Nuevo documento» y su ciclo (AF-07/AF-08).
+"""Routers de documentos: asistente «Nuevo documento» y su ciclo.
 
-- `/v1/admin/documents`: bandeja completa, aprobación y envío (docs/04 §6.3).
-- `/v1/exec/documents`: solo su cartera; «Enviar a revisión» y enlaces (§6.4).
-- `/v1/public/shared/{id}`: PDF por enlace firmado de 7 días (WhatsApp, AF-08).
+- `/v1/admin/documents`: bandeja completa y envío (docs/04 §6.3).
+- `/v1/exec/documents`: solo su cartera (§6.4).
 
-Regla dura: un contrato jamás se aprueba ni se envía sin acción humana.
+El documento nace **generado** desde una plantilla publicada; el envío es por
+correo vía n8n (AF-05). Sin aprobación por documento ni enlaces por WhatsApp.
 """
 
 import uuid
@@ -12,7 +12,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,7 +27,6 @@ from app.modules.documents import service as documents_service
 
 admin_router = APIRouter(prefix="/v1/admin/documents", tags=["documentos"])
 exec_router = APIRouter(prefix="/v1/exec/documents", tags=["documentos"])
-shared_router = APIRouter(prefix="/v1/public/shared", tags=["documentos"])
 
 
 class DocumentItemIn(BaseModel):
@@ -49,10 +48,6 @@ class DocumentIn(BaseModel):
 
 class DocumentPatch(BaseModel):
     edits: dict[str, str] = Field(default_factory=dict)
-
-
-class RejectIn(BaseModel):
-    comment: str = Field(default="", max_length=1000)
 
 
 class SendIn(BaseModel):
@@ -78,7 +73,6 @@ def _row(document: Document, company_name: str = "") -> dict[str, Any]:
         "created_by": document.created_by,
         "created_by_kind": document.created_by_kind,
         "created_at": document.created_at,
-        "approved_at": document.approved_at,
         "sent_at": document.sent_at,
         "valid_until": document.valid_until,
     }
@@ -243,7 +237,7 @@ async def admin_preview(
     )
     probe = Document(
         kind=template.kind, company_id=draft["company"].id,
-        template_version_id=version.id, status="borrador", code="PREV-00000",
+        template_version_id=version.id, status="generado", code="PREV-00000",
     )
     pdf = await documents_service.render_wizard_pdf(
         session, probe, body=body, snapshot=snapshot
@@ -261,35 +255,6 @@ async def admin_edit(
     document = await _get_owned(session, document_id, user)
     document = await documents_service.edit_document(
         session, document, dict(data.edits), by_user=user.id
-    )
-    await session.commit()
-    return _row(document)
-
-
-@admin_router.post("/{document_id}/approve")
-async def admin_approve(
-    document_id: uuid.UUID,
-    session: AsyncSession = Depends(get_session),
-    user: User = Depends(require_roles("admin")),
-) -> dict[str, Any]:
-    document = await _get_owned(session, document_id, user)
-    document = await documents_service.decide_document(
-        session, document, approve=True, by_user=user.id
-    )
-    await session.commit()
-    return _row(document)
-
-
-@admin_router.post("/{document_id}/reject")
-async def admin_reject(
-    document_id: uuid.UUID,
-    data: RejectIn,
-    session: AsyncSession = Depends(get_session),
-    user: User = Depends(require_roles("admin")),
-) -> dict[str, Any]:
-    document = await _get_owned(session, document_id, user)
-    document = await documents_service.decide_document(
-        session, document, approve=False, by_user=user.id, comment=data.comment
     )
     await session.commit()
     return _row(document)
@@ -381,20 +346,6 @@ async def exec_edit(
     return _row(document)
 
 
-@exec_router.post("/{document_id}/submit")
-async def exec_submit(
-    document_id: uuid.UUID,
-    session: AsyncSession = Depends(get_session),
-    user: User = Depends(require_roles("ejecutivo")),
-) -> dict[str, Any]:
-    document = await _get_owned(session, document_id, user)
-    document = await documents_service.submit_document(
-        session, document, by_user=user.id
-    )
-    await session.commit()
-    return _row(document)
-
-
 @exec_router.post("/{document_id}/send")
 async def exec_send(
     document_id: uuid.UUID,
@@ -415,40 +366,3 @@ async def exec_download(
     document = await _get_owned(session, document_id, user)
     return await _download(session, document)
 
-
-@exec_router.get("/{document_id}/share-link")
-async def exec_share_link(
-    document_id: uuid.UUID,
-    session: AsyncSession = Depends(get_session),
-    user: User = Depends(require_roles("ejecutivo")),
-) -> dict[str, str]:
-    """Enlace firmado de 7 días + texto sugerido para WhatsApp (AF-08)."""
-    document = await _get_owned(session, document_id, user)
-    if document.status != "aprobado":
-        raise validation_error({"status": "Solo se comparten documentos Aprobados."})
-    token = documents_service.sign_share_token(document.id)
-    settings = documents_service.get_settings()
-    base = (settings.public_site_url or settings.api_url or "").rstrip("/")
-    url = f"{base}/v1/public/shared/{document.id}?token={token}"
-    snapshot = dict(document.data_snapshot or {})
-    contact_name = snapshot.get("contacto", {}).get("nombre", "")
-    text = f"Hola {contact_name}, le comparto el documento {document.code}: {url}"
-    return {"url": url, "text": text, "expires_in_days": "7"}
-
-
-# --- Compartido (público, enlace firmado) ------------------------------------
-
-
-@shared_router.get("/{document_id}")
-async def shared_download(
-    document_id: uuid.UUID,
-    token: str = Query(...),
-    session: AsyncSession = Depends(get_session),
-) -> Response:
-    verified = documents_service.verify_document_token(token)
-    if verified != document_id:
-        raise not_found("El enlace no es válido.")
-    document = await session.get(Document, document_id)
-    if document is None:
-        raise not_found("El documento no existe.")
-    return await _download(session, document)
